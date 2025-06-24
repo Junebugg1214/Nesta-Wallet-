@@ -643,6 +643,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.createAuditLog({
         userId,
         action: "screening_reminders_generated",
+        resourceType: "system",
+        resourceId: "screening",
         details: `Generated screening reminders for age ${userAge}`,
         timestamp: new Date()
       });
