@@ -177,23 +177,45 @@ export default function AIAssistant() {
               </div>
             ))
           ) : (
-            // Welcome message when no chat history
-            <div className="flex items-start">
-              <div className="flex-shrink-0 mr-3">
-                <Avatar className="w-8 h-8 bg-medical-blue">
-                  <AvatarFallback className="bg-medical-blue text-white">
-                    <Brain className="h-4 w-4" />
-                  </AvatarFallback>
-                </Avatar>
-              </div>
-              <div className="max-w-md">
-                <div className="bg-gray-100 rounded-lg px-4 py-2">
-                  <p className="text-sm text-gray-800">
-                    Hello! I can help you understand your medical records and answer health-related questions. 
-                    What would you like to know?
-                  </p>
+            // Welcome message with suggested queries when no chat history
+            <div className="space-y-4">
+              <div className="flex items-start">
+                <div className="flex-shrink-0 mr-3">
+                  <Avatar className="w-8 h-8 bg-medical-blue">
+                    <AvatarFallback className="bg-medical-blue text-white">
+                      <Brain className="h-4 w-4" />
+                    </AvatarFallback>
+                  </Avatar>
                 </div>
-                <p className="text-xs text-gray-500 mt-1">AI Assistant</p>
+                <div className="max-w-md">
+                  <div className="bg-gray-100 rounded-lg px-4 py-2">
+                    <p className="text-sm text-gray-800">
+                      Hello! I can help you understand your medical records and answer specific questions. 
+                      Here are some examples of what you can ask:
+                    </p>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">AI Assistant</p>
+                </div>
+              </div>
+              
+              {/* Suggested Queries */}
+              <div className="ml-11 space-y-2">
+                <div className="text-xs font-medium text-gray-600 mb-2">Try asking:</div>
+                {[
+                  "List all my current medications",
+                  "What were my latest lab results?",
+                  "Show me my recent diagnoses",
+                  "Are there any drug interactions?",
+                  "What tests did my doctor order?"
+                ].map((suggestion, index) => (
+                  <button
+                    key={index}
+                    onClick={() => setMessage(suggestion)}
+                    className="block w-full text-left text-xs text-medical-blue hover:text-blue-700 bg-blue-50 hover:bg-blue-100 rounded px-3 py-2 transition-colors"
+                  >
+                    "{suggestion}"
+                  </button>
+                ))}
               </div>
             </div>
           )}

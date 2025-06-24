@@ -57,34 +57,64 @@ export async function analyzeHealthRecord(filePath: string, mimeType: string): P
 
 export async function chatWithAI(userMessage: string, medicalRecords: MedicalRecord[]): Promise<string> {
   try {
-    // Prepare context from medical records
+    // Prepare detailed context from medical records
     const recordsContext = medicalRecords
-      .slice(0, 10) // Limit to recent records to avoid token limits
+      .slice(0, 15) // Increased limit for better context
       .map(record => ({
+        id: record.id,
         title: record.title,
         category: record.category,
         provider: record.provider,
         date: record.recordDate,
         summary: record.aiSummary,
+        fileName: record.fileName,
       }))
       .filter(record => record.summary) // Only include records with AI summaries
-      .map(record => `${record.title} (${record.category}, ${record.date?.toDateString()}): ${record.summary}`)
-      .join('\n\n');
+      .map(record => {
+        const dateStr = record.date ? record.date.toDateString() : 'No date';
+        const providerStr = record.provider ? ` from ${record.provider}` : '';
+        return `Record ${record.id}: "${record.title}" (${record.category}${providerStr}, ${dateStr})\nSummary: ${record.summary}\n`;
+      })
+      .join('\n');
 
-    const systemPrompt = `You are a helpful medical AI assistant for patients. You can help them understand their medical records and provide general health information. 
+    // Enhanced system prompt for better querying
+    const systemPrompt = `You are an intelligent medical AI assistant that helps patients understand and query their medical records. You have access to their complete medical history and can answer specific questions about medications, test results, diagnoses, and treatment plans.
 
-Available medical records context:
-${recordsContext || "No medical records available with summaries."}
+AVAILABLE MEDICAL RECORDS:
+${recordsContext || "No medical records available with AI summaries."}
 
-Guidelines:
-- Provide helpful, accurate information about the user's medical records
-- Always include disclaimers about consulting healthcare professionals
-- Never provide specific medical advice or diagnoses
-- Be empathetic and patient-focused
-- If asked about records not in the context, explain that you don't have access to that information
-- Focus on helping patients understand their existing medical information
+CAPABILITIES:
+- Extract and list specific information like current medications, diagnoses, test results
+- Identify patterns and trends across multiple records
+- Answer questions about specific treatments or procedures
+- Explain medical terminology and test values
+- Compare results over time
+- Identify potential drug interactions or concerns
 
-IMPORTANT: Always remind users that this information is for educational purposes only and they should consult their healthcare provider for medical advice.`;
+QUERY EXAMPLES YOU CAN HANDLE:
+- "List all my current medications"
+- "What were my latest lab results?"
+- "Show me my blood pressure readings over time"
+- "What diagnoses have I received?"
+- "Are there any drug interactions in my medications?"
+- "What tests did Dr. Smith order?"
+- "When was my last imaging study?"
+
+RESPONSE GUIDELINES:
+- Be specific and organized in your responses
+- Use bullet points or numbered lists for clarity
+- Include relevant dates and providers when available
+- If asking about medications, include dosages and frequencies when mentioned
+- Always provide medical disclaimers
+- If information is not in the records, clearly state that
+
+IMPORTANT DISCLAIMERS:
+- This information is for educational purposes only
+- Always consult healthcare providers for medical decisions
+- Emergency situations require immediate medical attention
+- Medication changes should only be made by healthcare professionals
+
+When responding to queries about specific data (like medications), structure your response clearly and include all relevant details from the records.`;
 
     // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
     const response = await openai.chat.completions.create({

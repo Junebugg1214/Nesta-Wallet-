@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { 
   UserCheck, 
   Shield, 
@@ -15,7 +16,9 @@ import {
   Search,
   TrendingUp,
   Pill,
-  Brain
+  Brain,
+  Send,
+  Loader2
 } from "lucide-react";
 
 export default function ProviderPortal() {
@@ -24,6 +27,8 @@ export default function ProviderPortal() {
   const [licenseNumber, setLicenseNumber] = useState("");
   const [facility, setFacility] = useState("");
   const [accessedRecord, setAccessedRecord] = useState<any>(null);
+  const [aiQuery, setAiQuery] = useState("");
+  const [analysisResult, setAnalysisResult] = useState("");
 
   const accessMutation = useMutation({
     mutationFn: async (data: { accessCode: string; licenseNumber: string; facility: string }) => {
@@ -46,6 +51,24 @@ export default function ProviderPortal() {
     },
   });
 
+  const analysisMutation = useMutation({
+    mutationFn: async (data: { accessCode: string; query: string }) => {
+      const response = await apiRequest("POST", "/api/provider/analyze", data);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setAnalysisResult(data.analysis);
+      setAiQuery("");
+    },
+    onError: (error) => {
+      toast({
+        title: "Analysis Failed",
+        description: error.message || "Failed to analyze patient data",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleAccess = (e: React.FormEvent) => {
     e.preventDefault();
     if (!accessCode || !licenseNumber) {
@@ -57,6 +80,23 @@ export default function ProviderPortal() {
       return;
     }
     accessMutation.mutate({ accessCode, licenseNumber, facility });
+  };
+
+  const handleAIQuery = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!aiQuery.trim()) return;
+    analysisMutation.mutate({ 
+      accessCode: accessedRecord.share.accessCode, 
+      query: aiQuery.trim() 
+    });
+  };
+
+  const handleQuickQuery = (query: string) => {
+    setAiQuery(query);
+    analysisMutation.mutate({ 
+      accessCode: accessedRecord.share.accessCode, 
+      query 
+    });
   };
 
   const formatBytes = (bytes: number) => {
@@ -255,52 +295,97 @@ export default function ProviderPortal() {
               </CardContent>
             </Card>
 
-            {/* AI Analysis Tools for Providers */}
+            {/* AI Query Interface for Providers */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center">
                   <Brain className="mr-2 h-5 w-5" />
-                  AI Analysis Tools
+                  AI-Powered Patient Data Analysis
                 </CardTitle>
                 <p className="text-sm text-gray-500">
-                  Advanced AI-powered insights for healthcare providers
+                  Query patient medical records with natural language
                 </p>
               </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <Button 
-                    variant="outline" 
-                    className="flex items-center justify-center py-6"
-                  >
-                    <Search className="mr-2 h-5 w-5 text-medical-blue" />
-                    <div className="text-left">
-                      <div className="font-medium">Symptom Analysis</div>
-                      <div className="text-xs text-gray-500">Identify patterns and correlations</div>
-                    </div>
-                  </Button>
-                  
-                  <Button 
-                    variant="outline" 
-                    className="flex items-center justify-center py-6"
-                  >
-                    <Pill className="mr-2 h-5 w-5 text-medical-blue" />
-                    <div className="text-left">
-                      <div className="font-medium">Drug Interactions</div>
-                      <div className="text-xs text-gray-500">Check medication compatibility</div>
-                    </div>
-                  </Button>
-                  
-                  <Button 
-                    variant="outline" 
-                    className="flex items-center justify-center py-6"
-                  >
-                    <TrendingUp className="mr-2 h-5 w-5 text-medical-blue" />
-                    <div className="text-left">
-                      <div className="font-medium">Trend Analysis</div>
-                      <div className="text-xs text-gray-500">Track health progression</div>
-                    </div>
-                  </Button>
+              <CardContent className="space-y-6">
+                {/* Quick Query Buttons */}
+                <div>
+                  <p className="text-sm font-medium text-gray-700 mb-3">Common Queries:</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {[
+                      { query: "List all current medications", icon: Pill, label: "Current Medications" },
+                      { query: "Show latest lab results", icon: Search, label: "Lab Results" },
+                      { query: "What are the recent diagnoses?", icon: FileText, label: "Diagnoses" },
+                      { query: "Check for drug interactions", icon: Shield, label: "Drug Interactions" },
+                      { query: "Show vital signs trends", icon: TrendingUp, label: "Vital Trends" },
+                      { query: "List recent procedures", icon: UserCheck, label: "Procedures" }
+                    ].map((item, index) => (
+                      <Button
+                        key={index}
+                        variant="outline"
+                        onClick={() => handleQuickQuery(item.query)}
+                        disabled={analysisMutation.isPending}
+                        className="flex items-center justify-start p-3 h-auto"
+                      >
+                        <item.icon className="mr-2 h-4 w-4 text-medical-blue" />
+                        <div className="text-left">
+                          <div className="text-sm font-medium">{item.label}</div>
+                        </div>
+                      </Button>
+                    ))}
+                  </div>
                 </div>
+
+                {/* Custom Query Input */}
+                <div className="border-t pt-6">
+                  <Label htmlFor="aiQuery" className="text-sm font-medium text-gray-700 mb-2 block">
+                    Custom Query
+                  </Label>
+                  <form onSubmit={handleAIQuery} className="space-y-3">
+                    <Textarea
+                      id="aiQuery"
+                      placeholder="Ask specific questions about the patient's medical records, e.g., 'What medications is the patient taking for hypertension?' or 'Show me the blood pressure readings from the last 6 months'"
+                      value={aiQuery}
+                      onChange={(e) => setAiQuery(e.target.value)}
+                      disabled={analysisMutation.isPending}
+                      rows={3}
+                    />
+                    <Button 
+                      type="submit" 
+                      className="bg-medical-blue hover:bg-blue-700"
+                      disabled={analysisMutation.isPending || !aiQuery.trim()}
+                    >
+                      {analysisMutation.isPending ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Analyzing...
+                        </>
+                      ) : (
+                        <>
+                          <Send className="mr-2 h-4 w-4" />
+                          Analyze Patient Data
+                        </>
+                      )}
+                    </Button>
+                  </form>
+                </div>
+
+                {/* Analysis Results */}
+                {analysisResult && (
+                  <div className="border-t pt-6">
+                    <h4 className="text-sm font-medium text-gray-900 mb-3">Analysis Result:</h4>
+                    <div className="bg-gray-50 rounded-lg p-4">
+                      <pre className="text-sm text-gray-700 whitespace-pre-wrap font-sans">{analysisResult}</pre>
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      size="sm"
+                      onClick={() => setAnalysisResult("")}
+                      className="mt-2"
+                    >
+                      Clear Result
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
 

@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertMedicalRecordSchema, insertRecordShareSchema, insertChatMessageSchema } from "@shared/schema";
-import { analyzeHealthRecord, chatWithAI } from "./openai";
+import { analyzeHealthRecord, chatWithAI, analyzeForProvider } from "./openai";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -290,6 +290,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Record not found" });
       }
 
+      // Get all patient records for comprehensive analysis
+      const allPatientRecords = await storage.getMedicalRecords(share.userId);
+
       // Log audit
       await storage.createAuditLog({
         userId: share.userId,
@@ -301,10 +304,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userAgent: req.get('User-Agent'),
       });
 
-      res.json({ record, share });
+      res.json({ record, share, allPatientRecords });
     } catch (error) {
       console.error("Error accessing record:", error);
       res.status(500).json({ message: "Failed to access record" });
+    }
+  });
+
+  // Provider AI Analysis routes
+  app.post('/api/provider/analyze', async (req: any, res) => {
+    try {
+      const { accessCode, analysisType, query } = req.body;
+      
+      if (!accessCode) {
+        return res.status(400).json({ message: "Access code is required" });
+      }
+
+      const share = await storage.getShareByAccessCode(accessCode);
+      if (!share) {
+        return res.status(404).json({ message: "Invalid or expired access code" });
+      }
+
+      // Get all patient records for analysis
+      const allPatientRecords = await storage.getMedicalRecords(share.userId);
+      
+      let analysisResult;
+      
+      if (query) {
+        // Custom query analysis
+        analysisResult = await chatWithAI(query, allPatientRecords);
+      } else if (analysisType) {
+        // Predefined analysis types
+        analysisResult = await analyzeForProvider(allPatientRecords, analysisType);
+      } else {
+        return res.status(400).json({ message: "Either query or analysisType is required" });
+      }
+
+      // Log audit
+      await storage.createAuditLog({
+        userId: share.userId,
+        action: 'analyze',
+        resourceType: 'records',
+        resourceId: share.recordId.toString(),
+        details: { accessCode, analysisType, query, providerAnalysis: true },
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json({ analysis: analysisResult });
+    } catch (error) {
+      console.error("Error in provider analysis:", error);
+      res.status(500).json({ message: "Failed to perform analysis" });
     }
   });
 
