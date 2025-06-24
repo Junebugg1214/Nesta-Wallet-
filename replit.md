@@ -135,10 +135,20 @@ NestaBox is a secure, HIPAA-compliant medical records management platform that a
 - Audit logging for all data access attempts
 - Provider credential verification for access
 
-## Changelog
+## Recent Changes
 
-Changelog:
-- June 24, 2025. Initial setup
+**June 24, 2025 - Demo Functionality Complete**
+- Added comprehensive demo mode with sample medical records
+- Created interactive demo guide with step-by-step walkthrough
+- Implemented demo data setup and cleanup functionality
+- Added demo access codes for provider portal testing
+- Enhanced demo banner with guided tour capabilities
+
+**June 24, 2025 - Initial Setup**
+- Built complete HIPAA-compliant medical records platform
+- Implemented AI-powered document analysis and chat assistant
+- Created secure sharing system with access codes
+- Developed provider portal with advanced analysis tools
 
 ## User Preferences
 

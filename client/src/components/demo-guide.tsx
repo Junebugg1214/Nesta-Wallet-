@@ -93,9 +93,10 @@ export default function DemoGuide({ isVisible, onClose, currentStep = 0 }: DemoG
           {/* Current Step Content */}
           <div className="text-center space-y-4">
             <div className="flex justify-center">
-              {React.createElement(demoSteps[activeStep].icon, {
-                className: "h-12 w-12 text-blue-600"
-              })}
+              {(() => {
+                const IconComponent = demoSteps[activeStep].icon;
+                return <IconComponent className="h-12 w-12 text-blue-600" />;
+              })()}
             </div>
             <h3 className="text-xl font-semibold">{demoSteps[activeStep].title}</h3>
             <p className="text-gray-600">{demoSteps[activeStep].description}</p>
