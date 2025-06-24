@@ -48,7 +48,9 @@ NestaBox is a secure, HIPAA-compliant medical records management platform that a
 ### AI Integration
 - Uses OpenAI GPT-4o for medical document analysis
 - Supports both image and PDF document processing
-- Provides chat interface for health-related questions
+- Enhanced AI assistant with intelligent data querying capabilities
+- Supports specific medical data queries (medications, lab results, diagnoses)
+- Provider-focused AI analysis tools for comprehensive patient data review
 - Maintains conversation history for continuity
 
 ### Secure Sharing System
