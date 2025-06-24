@@ -618,6 +618,180 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Pharmacy connection routes
+  app.post('/api/pharmacies', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const pharmacyData = {
+        ...req.body,
+        userId,
+      };
+
+      const pharmacy = await storage.createPharmacyConnection(pharmacyData);
+      
+      await storage.createAuditLog({
+        userId,
+        action: 'pharmacy_connect',
+        resourceType: 'pharmacy',
+        resourceId: pharmacy.id.toString(),
+        details: { pharmacyName: pharmacy.pharmacyName },
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json(pharmacy);
+    } catch (error) {
+      console.error("Error connecting pharmacy:", error);
+      res.status(500).json({ message: "Failed to connect pharmacy" });
+    }
+  });
+
+  app.get('/api/pharmacies', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const pharmacies = await storage.getPharmacyConnections(userId);
+      res.json(pharmacies);
+    } catch (error) {
+      console.error("Error fetching pharmacies:", error);
+      res.status(500).json({ message: "Failed to fetch pharmacies" });
+    }
+  });
+
+  app.delete('/api/pharmacies/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const pharmacyId = parseInt(req.params.id);
+      
+      await storage.deletePharmacyConnection(pharmacyId, userId);
+      
+      await storage.createAuditLog({
+        userId,
+        action: 'pharmacy_disconnect',
+        resourceType: 'pharmacy',
+        resourceId: pharmacyId.toString(),
+        details: {},
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json({ message: "Pharmacy disconnected successfully" });
+    } catch (error) {
+      console.error("Error disconnecting pharmacy:", error);
+      res.status(500).json({ message: "Failed to disconnect pharmacy" });
+    }
+  });
+
+  // Medication routes
+  app.post('/api/medications', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const medicationData = {
+        ...req.body,
+        userId,
+      };
+
+      const medication = await storage.createMedication(medicationData);
+      
+      await storage.createAuditLog({
+        userId,
+        action: 'medication_add',
+        resourceType: 'medication',
+        resourceId: medication.id.toString(),
+        details: { medicationName: medication.medicationName },
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json(medication);
+    } catch (error) {
+      console.error("Error adding medication:", error);
+      res.status(500).json({ message: "Failed to add medication" });
+    }
+  });
+
+  app.get('/api/medications', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const medications = await storage.getMedications(userId);
+      res.json(medications);
+    } catch (error) {
+      console.error("Error fetching medications:", error);
+      res.status(500).json({ message: "Failed to fetch medications" });
+    }
+  });
+
+  app.get('/api/medications/:id/fills', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const medicationId = parseInt(req.params.id);
+      const fills = await storage.getMedicationFills(userId, medicationId);
+      res.json(fills);
+    } catch (error) {
+      console.error("Error fetching medication fills:", error);
+      res.status(500).json({ message: "Failed to fetch medication fills" });
+    }
+  });
+
+  // Medication fill routes
+  app.post('/api/medication-fills', isAuthenticated, async (req: any, res) => {
+    try {
+      const fillData = req.body;
+      const fill = await storage.createMedicationFill(fillData);
+      
+      const userId = req.user.claims.sub;
+      await storage.createAuditLog({
+        userId,
+        action: 'medication_fill',
+        resourceType: 'medication_fill',
+        resourceId: fill.id.toString(),
+        details: { rxNumber: fill.rxNumber, quantityFilled: fill.quantityFilled },
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json(fill);
+    } catch (error) {
+      console.error("Error recording medication fill:", error);
+      res.status(500).json({ message: "Failed to record medication fill" });
+    }
+  });
+
+  app.get('/api/medication-fills', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const fills = await storage.getMedicationFills(userId);
+      res.json(fills);
+    } catch (error) {
+      console.error("Error fetching medication fills:", error);
+      res.status(500).json({ message: "Failed to fetch medication fills" });
+    }
+  });
+
+  // Pharmacy sync route
+  app.post('/api/pharmacies/:id/sync', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const pharmacyId = parseInt(req.params.id);
+      
+      const syncResult = await storage.syncPharmacyData(userId, pharmacyId);
+      
+      await storage.createAuditLog({
+        userId,
+        action: 'pharmacy_sync',
+        resourceType: 'pharmacy',
+        resourceId: pharmacyId.toString(),
+        details: syncResult,
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json(syncResult);
+    } catch (error) {
+      console.error("Error syncing pharmacy data:", error);
+      res.status(500).json({ message: "Failed to sync pharmacy data" });
+    }
+  });
+
   // Audit routes
   app.get('/api/audit', isAuthenticated, async (req: any, res) => {
     try {
