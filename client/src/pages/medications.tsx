@@ -20,7 +20,7 @@ import {
   Clock,
   DollarSign,
   Package,
-  Refresh,
+  RotateCcw,
   AlertCircle,
   CheckCircle,
   Activity
@@ -381,7 +381,7 @@ export default function Medications() {
                         onClick={() => syncPharmacyMutation.mutate(pharmacy.id)}
                         disabled={syncPharmacyMutation.isPending}
                       >
-                        <Refresh className="h-3 w-3" />
+                        <RotateCcw className="h-3 w-3" />
                       </Button>
                     </div>
                   ))
