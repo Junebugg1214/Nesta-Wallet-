@@ -5,6 +5,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import DemoGuide from "./demo-guide";
 import { 
   Sparkles, 
   Play, 
@@ -13,7 +14,8 @@ import {
   FileText,
   Brain,
   Share2,
-  Shield
+  Shield,
+  BookOpen
 } from "lucide-react";
 
 interface DemoBannerProps {
@@ -24,6 +26,7 @@ interface DemoBannerProps {
 export default function DemoBanner({ user, hasRecords }: DemoBannerProps) {
   const { toast } = useToast();
   const [isDismissed, setIsDismissed] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   const setupDemoMutation = useMutation({
     mutationFn: async () => {
@@ -38,7 +41,7 @@ export default function DemoBanner({ user, hasRecords }: DemoBannerProps) {
         title: "Demo Ready!",
         description: "Sample medical records and data have been loaded. Explore all features now.",
       });
-      setIsDismissed(true);
+      setShowGuide(true);
     },
     onError: (error) => {
       toast({
@@ -113,22 +116,33 @@ export default function DemoBanner({ user, hasRecords }: DemoBannerProps) {
                     Full Feature Access
                   </span>
                 </div>
-                <Button
-                  onClick={() => cleanupDemoMutation.mutate()}
-                  variant="outline"
-                  size="sm"
-                  disabled={cleanupDemoMutation.isPending}
-                  className="text-red-600 border-red-200 hover:bg-red-50"
-                >
-                  {cleanupDemoMutation.isPending ? (
-                    <>
-                      <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                      Cleaning up...
-                    </>
-                  ) : (
-                    "Exit Demo Mode"
-                  )}
-                </Button>
+                <div className="flex space-x-2">
+                  <Button
+                    onClick={() => setShowGuide(true)}
+                    variant="outline"
+                    size="sm"
+                    className="text-blue-600 border-blue-200 hover:bg-blue-50"
+                  >
+                    <BookOpen className="mr-2 h-3 w-3" />
+                    Show Guide
+                  </Button>
+                  <Button
+                    onClick={() => cleanupDemoMutation.mutate()}
+                    variant="outline"
+                    size="sm"
+                    disabled={cleanupDemoMutation.isPending}
+                    className="text-red-600 border-red-200 hover:bg-red-50"
+                  >
+                    {cleanupDemoMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                        Cleaning up...
+                      </>
+                    ) : (
+                      "Exit Demo Mode"
+                    )}
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="space-y-3">
@@ -185,6 +199,11 @@ export default function DemoBanner({ user, hasRecords }: DemoBannerProps) {
             </Button>
           )}
         </div>
+
+        <DemoGuide 
+          isVisible={showGuide} 
+          onClose={() => setShowGuide(false)} 
+        />
       </CardContent>
     </Card>
   );
