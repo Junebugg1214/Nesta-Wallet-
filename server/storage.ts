@@ -223,7 +223,7 @@ export class DatabaseStorage implements IStorage {
     const totalRecords = records.length;
     const activeShares = shares.length;
     const storageUsed = records.reduce((total, record) => total + (record.fileSize || 0), 0);
-    const lastUpload = records.length > 0 ? records[0].createdAt : undefined;
+    const lastUpload = records.length > 0 ? records[0].createdAt || undefined : undefined;
 
     return {
       totalRecords,
