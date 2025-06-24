@@ -1,0 +1,143 @@
+# NestaBox - HIPAA Compliant Medical Records Platform
+
+## Overview
+
+NestaBox is a secure, HIPAA-compliant medical records management platform that allows patients to upload, organize, and share their health documents with AI-powered analysis capabilities. The application provides a patient portal for managing medical records and a provider portal for accessing shared records through secure access codes.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Build Tool**: Vite for fast development and optimized builds
+- **UI Library**: Radix UI components with Tailwind CSS for styling
+- **State Management**: TanStack Query (React Query) for server state management
+- **Routing**: Wouter for lightweight client-side routing
+- **Styling**: Tailwind CSS with shadcn/ui component system
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js server
+- **Language**: TypeScript with ES modules
+- **Database**: PostgreSQL with Neon serverless driver
+- **ORM**: Drizzle ORM for type-safe database operations
+- **Authentication**: Replit Auth with OpenID Connect integration
+- **Session Management**: Express sessions with PostgreSQL store
+- **File Handling**: Multer for file uploads with local storage
+
+### Database Schema
+- **Users**: Stores user authentication data and profiles (required for Replit Auth)
+- **Sessions**: Session storage table (required for Replit Auth)
+- **Medical Records**: Stores file metadata, AI analysis results, and categorization
+- **Record Shares**: Manages secure sharing with access codes and expiration
+- **Chat Messages**: Stores AI assistant conversation history
+- **Audit Logs**: Tracks all user actions for compliance
+
+## Key Components
+
+### Authentication System
+- Integrates with Replit's OpenID Connect authentication
+- Manages user sessions with PostgreSQL-backed session store
+- Supports role-based access (patient/provider)
+- Implements proper logout and session management
+
+### File Upload and Storage
+- Supports PDF, JPG, and PNG medical documents up to 10MB
+- Uses local file system storage in `/uploads` directory
+- Validates file types and sizes for security
+- Generates unique file names to prevent conflicts
+
+### AI Integration
+- Uses OpenAI GPT-4o for medical document analysis
+- Supports both image and PDF document processing
+- Provides chat interface for health-related questions
+- Maintains conversation history for continuity
+
+### Secure Sharing System
+- Generates random 6-character access codes for record sharing
+- Supports expiration dates and access tracking
+- Allows providers to access records with credentials verification
+- Implements audit logging for all access attempts
+
+### Provider Portal
+- Allows healthcare providers to access shared records
+- Requires license number and facility information
+- Tracks access attempts and maintains audit trail
+- Provides comprehensive view of patient records
+
+## Data Flow
+
+1. **User Authentication**: Users authenticate through Replit Auth, creating sessions stored in PostgreSQL
+2. **Document Upload**: Users upload medical documents through drag-and-drop interface
+3. **AI Analysis**: Uploaded documents are analyzed by OpenAI for content extraction and insights
+4. **Record Management**: Users can categorize, search, and organize their medical records
+5. **Secure Sharing**: Users generate access codes to share records with providers
+6. **Provider Access**: Healthcare providers use access codes to view shared records
+7. **Audit Tracking**: All actions are logged for compliance and security monitoring
+
+## External Dependencies
+
+### Core Dependencies
+- **@neondatabase/serverless**: PostgreSQL serverless database connection
+- **drizzle-orm**: Type-safe database ORM with PostgreSQL dialect
+- **express**: Web application framework
+- **openai**: AI integration for document analysis and chat
+- **multer**: File upload handling middleware
+- **passport**: Authentication middleware for OpenID Connect
+
+### UI Dependencies
+- **@radix-ui/***: Comprehensive accessible UI component primitives
+- **@tanstack/react-query**: Server state management and caching
+- **tailwindcss**: Utility-first CSS framework
+- **wouter**: Minimalist routing library for React
+
+### Development Tools
+- **vite**: Fast build tool and development server
+- **typescript**: Type safety and enhanced developer experience
+- **tsx**: TypeScript execution engine for Node.js
+
+## Deployment Strategy
+
+### Development Environment
+- Uses Replit's Node.js 20 environment with PostgreSQL 16
+- Runs on port 5000 with hot reloading via Vite
+- Supports file watching and automatic restarts
+
+### Production Build
+- Frontend built with Vite to optimized static files
+- Backend bundled with esbuild for Node.js execution
+- Serves static files through Express in production
+- Uses autoscale deployment target on port 80
+
+### Environment Configuration
+- Requires `DATABASE_URL` for PostgreSQL connection
+- Needs `OPENAI_API_KEY` for AI functionality
+- Uses `SESSION_SECRET` for session encryption
+- Configured for Replit's domain and authentication system
+
+## Security Considerations
+
+### HIPAA Compliance
+- Implements proper session management and authentication
+- Uses encrypted database connections
+- Maintains comprehensive audit logs
+- Supports secure record sharing with access controls
+
+### Data Protection
+- Validates all file uploads for security
+- Uses parameterized queries to prevent SQL injection
+- Implements proper error handling without data leakage
+- Stores sensitive data with appropriate encryption
+
+### Access Control
+- Role-based access system (patient/provider)
+- Secure sharing with time-limited access codes
+- Audit logging for all data access attempts
+- Provider credential verification for access
+
+## Changelog
+
+Changelog:
+- June 24, 2025. Initial setup
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
