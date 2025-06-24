@@ -53,6 +53,23 @@ export interface IStorage {
     storageUsed: number;
     lastUpload?: Date;
   }>;
+
+  // Pharmacy connection operations
+  createPharmacyConnection(connection: InsertPharmacyConnection): Promise<PharmacyConnection>;
+  getPharmacyConnections(userId: string): Promise<PharmacyConnection[]>;
+  updatePharmacyConnection(id: number, updates: Partial<PharmacyConnection>): Promise<PharmacyConnection>;
+  deletePharmacyConnection(id: number, userId: string): Promise<void>;
+
+  // Medication operations
+  createMedication(medication: InsertMedication): Promise<Medication>;
+  getMedications(userId: string): Promise<Medication[]>;
+  getMedicationWithFills(medicationId: number, userId: string): Promise<Medication & { fills: MedicationFill[] } | undefined>;
+  updateMedication(id: number, updates: Partial<Medication>): Promise<Medication>;
+
+  // Medication fill operations
+  createMedicationFill(fill: InsertMedicationFill): Promise<MedicationFill>;
+  getMedicationFills(userId: string, medicationId?: number): Promise<MedicationFill[]>;
+  syncPharmacyData(userId: string, pharmacyId: number): Promise<{ newFills: number; updatedMedications: number }>;
 }
 
 export class DatabaseStorage implements IStorage {

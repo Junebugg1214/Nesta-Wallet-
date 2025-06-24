@@ -136,6 +136,93 @@ export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
   }),
 }));
 
+// Pharmacy connections and medication tracking
+export const pharmacyConnections = pgTable("pharmacy_connections", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  pharmacyId: varchar("pharmacy_id").notNull(), // NCPDP ID or similar
+  pharmacyName: varchar("pharmacy_name").notNull(),
+  pharmacyAddress: text("pharmacy_address"),
+  pharmacyPhone: varchar("pharmacy_phone"),
+  pharmacyChain: varchar("pharmacy_chain"), // CVS, Walgreens, etc.
+  isActive: boolean("is_active").notNull().default(true),
+  connectionType: varchar("connection_type").notNull().default("api"), // api, manual, insurance
+  lastSyncAt: timestamp("last_sync_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const medications = pgTable("medications", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  prescriptionId: varchar("prescription_id"), // External prescription ID
+  medicationName: varchar("medication_name").notNull(),
+  genericName: varchar("generic_name"),
+  strength: varchar("strength"), // e.g., "10mg", "5ml"
+  dosageForm: varchar("dosage_form"), // tablet, capsule, liquid
+  ndc: varchar("ndc"), // National Drug Code
+  prescribedBy: varchar("prescribed_by"), // Doctor name
+  prescribedDate: timestamp("prescribed_date"),
+  quantity: integer("quantity"),
+  daysSupply: integer("days_supply"),
+  refillsRemaining: integer("refills_remaining"),
+  totalRefills: integer("total_refills"),
+  instructions: text("instructions"),
+  indication: varchar("indication"), // What condition it treats
+  status: varchar("status").notNull().default("active"), // active, discontinued, completed
+  isControlled: boolean("is_controlled").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const medicationFills = pgTable("medication_fills", {
+  id: serial("id").primaryKey(),
+  medicationId: integer("medication_id").notNull().references(() => medications.id),
+  pharmacyConnectionId: integer("pharmacy_connection_id").notNull().references(() => pharmacyConnections.id),
+  fillDate: timestamp("fill_date").notNull(),
+  quantityFilled: integer("quantity_filled").notNull(),
+  daysSupply: integer("days_supply"),
+  copayAmount: varchar("copay_amount"), // Store as string for precision
+  insuranceCovered: varchar("insurance_covered"),
+  totalCost: varchar("total_cost"),
+  rxNumber: varchar("rx_number"), // Pharmacy prescription number
+  lotNumber: varchar("lot_number"),
+  expirationDate: timestamp("expiration_date"),
+  pharmacistName: varchar("pharmacist_name"),
+  isPartialFill: boolean("is_partial_fill").notNull().default(false),
+  fillMethod: varchar("fill_method").default("in_person"), // in_person, delivery, pickup
+  syncedAt: timestamp("synced_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Relations for pharmacy data
+export const pharmacyConnectionsRelations = relations(pharmacyConnections, ({ one, many }) => ({
+  user: one(users, {
+    fields: [pharmacyConnections.userId],
+    references: [users.id],
+  }),
+  fills: many(medicationFills),
+}));
+
+export const medicationsRelations = relations(medications, ({ one, many }) => ({
+  user: one(users, {
+    fields: [medications.userId],
+    references: [users.id],
+  }),
+  fills: many(medicationFills),
+}));
+
+export const medicationFillsRelations = relations(medicationFills, ({ one }) => ({
+  medication: one(medications, {
+    fields: [medicationFills.medicationId],
+    references: [medications.id],
+  }),
+  pharmacy: one(pharmacyConnections, {
+    fields: [medicationFills.pharmacyConnectionId],
+    references: [pharmacyConnections.id],
+  }),
+}));
+
 // Insert schemas
 export const insertMedicalRecordSchema = createInsertSchema(medicalRecords).omit({
   id: true,
@@ -159,6 +246,23 @@ export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
 });
 
 // Types
+export const insertPharmacyConnectionSchema = createInsertSchema(pharmacyConnections).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMedicationSchema = createInsertSchema(medications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMedicationFillSchema = createInsertSchema(medicationFills).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type MedicalRecord = typeof medicalRecords.$inferSelect;
@@ -169,3 +273,11 @@ export type ChatMessage = typeof chatMessages.$inferSelect;
 export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+
+// Pharmacy and medication types
+export type PharmacyConnection = typeof pharmacyConnections.$inferSelect;
+export type InsertPharmacyConnection = z.infer<typeof insertPharmacyConnectionSchema>;
+export type Medication = typeof medications.$inferSelect;
+export type InsertMedication = z.infer<typeof insertMedicationSchema>;
+export type MedicationFill = typeof medicationFills.$inferSelect;
+export type InsertMedicationFill = z.infer<typeof insertMedicationFillSchema>;
