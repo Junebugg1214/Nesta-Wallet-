@@ -18,7 +18,8 @@ import {
   Pill,
   Brain,
   Send,
-  Loader2
+  Loader2,
+  Sparkles
 } from "lucide-react";
 
 export default function ProviderPortal() {
