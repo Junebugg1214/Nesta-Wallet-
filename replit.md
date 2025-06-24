@@ -137,6 +137,13 @@ NestaBox is a secure, HIPAA-compliant medical records management platform that a
 
 ## Recent Changes
 
+**June 24, 2025 - AI Screening Reminders Complete**
+- Added AI-powered screening test reminders based on patient age and health history
+- Implemented personalized recommendations following USPSTF and ACS guidelines
+- Created intelligent analysis of existing medical records to determine completed screenings
+- Built comprehensive reminder system for due and upcoming preventive care tests
+- Integrated screening reminders prominently on dashboard for immediate visibility
+
 **June 24, 2025 - Hospital Discharge Integration Complete**
 - Created seamless digital discharge record system to replace paper copies
 - Implemented secure discharge link generation for hospital staff

@@ -140,6 +140,80 @@ When responding to queries about specific data (like medications), structure you
   }
 }
 
+export async function generateScreeningReminders(userAge: number, medicalRecords: MedicalRecord[]): Promise<{
+  dueNow: Array<{
+    test: string;
+    reason: string;
+    lastDone?: string;
+    frequency: string;
+  }>;
+  upcoming: Array<{
+    test: string;
+    dueDate: string;
+    reason: string;
+  }>;
+}> {
+  try {
+    const recordsSummary = medicalRecords.map(record => ({
+      title: record.title,
+      category: record.category,
+      date: record.createdAt,
+      summary: record.aiAnalysis?.substring(0, 200) || ''
+    }));
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+      messages: [
+        {
+          role: "system",
+          content: `You are a medical screening advisor. Based on the patient's age and medical history, provide personalized screening test recommendations following current medical guidelines (USPSTF, ACS, etc.).
+
+Analyze what screening tests have been completed based on the medical records and determine what's due now or upcoming.
+
+Common screening guidelines by age:
+- 18-39: Annual wellness exams, STD screening if sexually active, skin cancer checks if high risk
+- 40-49: Annual mammograms (women), cholesterol every 5 years, blood pressure annually
+- 50-64: Colonoscopy every 10 years, mammograms annually (women), bone density (women), lung cancer screening if smoker
+- 65+: All of the above plus annual wellness visits, fall risk assessments
+
+Respond with JSON in this exact format:
+{
+  "dueNow": [
+    {
+      "test": "test name",
+      "reason": "why it's recommended",
+      "lastDone": "date if found in records or null",
+      "frequency": "how often needed"
+    }
+  ],
+  "upcoming": [
+    {
+      "test": "test name", 
+      "dueDate": "estimated due date",
+      "reason": "why it will be needed"
+    }
+  ]
+}`
+        },
+        {
+          role: "user",
+          content: `Patient age: ${userAge}
+Medical records: ${JSON.stringify(recordsSummary, null, 2)}
+
+Please analyze what screening tests this patient needs based on their age and medical history.`
+        }
+      ],
+      response_format: { type: "json_object" },
+    });
+
+    const result = JSON.parse(response.choices[0].message.content || '{"dueNow": [], "upcoming": []}');
+    return result;
+  } catch (error) {
+    console.error("Error generating screening reminders:", error);
+    return { dueNow: [], upcoming: [] };
+  }
+}
+
 export async function analyzeForProvider(records: MedicalRecord[], analysisType: 'symptoms' | 'interactions' | 'trends'): Promise<string> {
   try {
     const recordsData = records.map(record => ({

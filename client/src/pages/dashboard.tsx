@@ -21,6 +21,7 @@ import {
 import UploadModal from "@/components/upload-modal";
 import AIAssistant from "@/components/ai-assistant";
 import DemoBanner from "@/components/demo-banner";
+import ScreeningReminders from "@/components/screening-reminders";
 import { useState } from "react";
 
 export default function Dashboard() {
