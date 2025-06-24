@@ -7,6 +7,8 @@ import { useAuth } from "@/hooks/useAuth";
 import Landing from "@/pages/landing";
 import Dashboard from "@/pages/dashboard";
 import Records from "@/pages/records";
+import Medications from "@/pages/medications";
+import Discharge from "@/pages/discharge";
 import ProviderPortal from "@/pages/provider-portal";
 import NotFound from "@/pages/not-found";
 
@@ -21,6 +23,8 @@ function Router() {
         <>
           <Route path="/" component={Dashboard} />
           <Route path="/records" component={Records} />
+          <Route path="/medications" component={Medications} />
+          <Route path="/discharge" component={Discharge} />
           <Route path="/provider" component={ProviderPortal} />
         </>
       )}
