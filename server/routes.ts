@@ -606,6 +606,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Screening reminders endpoint
+  app.get("/api/screening-reminders", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Calculate age from user data if available, otherwise default to 35
+      let userAge = 35;
+      if (user.firstName && user.lastName) {
+        // Try to get age from records or use a default
+        const records = await storage.getMedicalRecords(userId);
+        // Look for age information in medical records
+        const ageRecord = records.find(r => 
+          r.aiAnalysis?.toLowerCase().includes('age') || 
+          r.aiAnalysis?.toLowerCase().includes('year old') ||
+          r.title.toLowerCase().includes('annual') ||
+          r.title.toLowerCase().includes('physical')
+        );
+        
+        if (ageRecord?.aiAnalysis) {
+          const ageMatch = ageRecord.aiAnalysis.match(/(\d{2})\s*(?:year|yr|y\.o\.)\s*old/i);
+          if (ageMatch) {
+            userAge = parseInt(ageMatch[1]);
+          }
+        }
+      }
+
+      const medicalRecords = await storage.getMedicalRecords(userId);
+      const reminders = await generateScreeningReminders(userAge, medicalRecords);
+
+      await storage.createAuditLog({
+        userId,
+        action: "screening_reminders_generated",
+        details: `Generated screening reminders for age ${userAge}`,
+        timestamp: new Date()
+      });
+
+      res.json(reminders);
+    } catch (error) {
+      console.error("Error generating screening reminders:", error);
+      res.status(500).json({ message: "Failed to generate screening reminders" });
+    }
+  });
+
   // Stats routes
   app.get('/api/stats', isAuthenticated, async (req: any, res) => {
     try {
