@@ -417,6 +417,195 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Demo routes
+  app.post('/api/demo/setup', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Check if user already has demo data
+      const existingRecords = await storage.getMedicalRecords(userId);
+      if (existingRecords.length > 0) {
+        return res.json({ message: "Demo data already exists" });
+      }
+
+      // Create sample medical records
+      const sampleRecords = [
+        {
+          userId,
+          title: "Complete Blood Count (CBC) - Annual Checkup",
+          category: "lab-results",
+          fileName: "cbc_results_2024.pdf",
+          filePath: "/demo/cbc_results.pdf",
+          fileSize: 245760,
+          mimeType: "application/pdf",
+          provider: "City General Hospital",
+          recordDate: new Date("2024-01-15"),
+          status: "verified" as const,
+          aiSummary: "Complete Blood Count results show normal values across all parameters. White blood cell count: 6,800/μL (normal range 4,000-10,000). Red blood cell count: 4.5 million/μL (normal). Hemoglobin: 14.2 g/dL (normal). Hematocrit: 42% (normal). Platelet count: 285,000/μL (normal). No abnormalities detected. Recommend continuing current health maintenance routine."
+        },
+        {
+          userId,
+          title: "Prescription - Lisinopril for Hypertension",
+          category: "prescriptions",
+          fileName: "lisinopril_prescription.pdf",
+          filePath: "/demo/lisinopril_rx.pdf",
+          fileSize: 128640,
+          mimeType: "application/pdf",
+          provider: "Dr. Sarah Johnson, MD",
+          recordDate: new Date("2024-02-10"),
+          status: "verified" as const,
+          aiSummary: "Prescription for Lisinopril 10mg tablets. Instructions: Take one tablet by mouth daily for blood pressure control. 30-day supply with 2 refills remaining. Prescribed for essential hypertension management. Monitor blood pressure regularly and report any side effects such as persistent dry cough, dizziness, or swelling."
+        },
+        {
+          userId,
+          title: "Chest X-Ray - Routine Screening",
+          category: "imaging",
+          fileName: "chest_xray_2024.jpg",
+          filePath: "/demo/chest_xray.jpg",
+          fileSize: 512000,
+          mimeType: "image/jpeg",
+          provider: "City Radiology Center",
+          recordDate: new Date("2024-03-05"),
+          status: "verified" as const,
+          aiSummary: "Chest X-ray PA and lateral views show clear lung fields bilaterally. No evidence of pneumonia, pleural effusion, or pneumothorax. Heart size and mediastinal contours appear normal. No acute cardiopulmonary abnormalities identified. Recommendation: Continue routine annual screening."
+        },
+        {
+          userId,
+          title: "Lipid Panel - Cholesterol Check",
+          category: "lab-results",
+          fileName: "lipid_panel_results.pdf",
+          filePath: "/demo/lipid_panel.pdf",
+          fileSize: 198400,
+          mimeType: "application/pdf",
+          provider: "HealthFirst Labs",
+          recordDate: new Date("2024-03-20"),
+          status: "verified" as const,
+          aiSummary: "Lipid panel results: Total cholesterol 195 mg/dL (desirable <200), LDL cholesterol 118 mg/dL (near optimal <130), HDL cholesterol 58 mg/dL (good >40 for men, >50 for women), Triglycerides 142 mg/dL (normal <150). Overall lipid profile shows good cardiovascular risk management. Continue current diet and exercise regimen."
+        },
+        {
+          userId,
+          title: "Annual Physical Examination Summary",
+          category: "consultation-notes",
+          fileName: "annual_physical_2024.pdf",
+          filePath: "/demo/annual_physical.pdf",
+          fileSize: 331776,
+          mimeType: "application/pdf",
+          provider: "Dr. Michael Chen, MD",
+          recordDate: new Date("2024-04-15"),
+          status: "verified" as const,
+          aiSummary: "Annual physical examination findings: Blood pressure 128/82 mmHg (slightly elevated), Heart rate 72 bpm (normal), Weight 165 lbs, BMI 24.1 (normal). Physical examination unremarkable. Current medications: Lisinopril 10mg daily for hypertension. Recommendations: Continue blood pressure monitoring, maintain healthy diet and regular exercise, follow up in 6 months for BP check."
+        }
+      ];
+
+      // Insert sample records
+      for (const record of sampleRecords) {
+        await storage.createMedicalRecord(record);
+      }
+
+      // Get the first created record for sharing
+      const userRecords = await storage.getMedicalRecords(userId);
+      const firstRecord = userRecords[0];
+
+      // Create sample record share for demo
+      if (firstRecord) {
+        await storage.createRecordShare({
+          recordId: firstRecord.id,
+          userId,
+          accessCode: "DEMO01",
+          providerName: "Demo Healthcare Provider",
+          providerFacility: "Demo Medical Center", 
+          expiresAt: new Date(Date.now() + (7 * 24 * 60 * 60 * 1000)), // 7 days
+        });
+      }
+
+      // Create sample chat messages
+      const sampleChatMessages = [
+        {
+          userId,
+          role: "user" as const,
+          content: "What medications am I currently taking?"
+        },
+        {
+          userId,
+          role: "assistant" as const,
+          content: "Based on your medical records, you are currently taking:\n\n• **Lisinopril 10mg** - Take one tablet daily by mouth for blood pressure control\n  - Prescribed by Dr. Sarah Johnson, MD on February 10, 2024\n  - Used for essential hypertension management\n  - 30-day supply with 2 refills remaining\n\n**Important reminders:**\n- Monitor your blood pressure regularly\n- Report any side effects like persistent dry cough, dizziness, or swelling\n- This information is for educational purposes only - always consult your healthcare provider for medical decisions."
+        }
+      ];
+
+      for (const message of sampleChatMessages) {
+        await storage.createChatMessage(message);
+      }
+
+      // Mark user as demo user
+      await storage.upsertUser({
+        id: userId,
+        isDemoUser: true
+      });
+
+      // Log demo setup
+      await storage.createAuditLog({
+        userId,
+        action: 'demo_setup',
+        resourceType: 'system',
+        resourceId: 'demo',
+        details: { recordsCreated: sampleRecords.length },
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json({ 
+        message: "Demo data created successfully", 
+        recordsCreated: sampleRecords.length 
+      });
+    } catch (error) {
+      console.error("Error setting up demo:", error);
+      res.status(500).json({ message: "Failed to setup demo data" });
+    }
+  });
+
+  app.delete('/api/demo/cleanup', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Get all user records to delete demo ones
+      const records = await storage.getMedicalRecords(userId);
+      const demoRecords = records.filter(record => record.filePath.startsWith('/demo/'));
+      
+      // Delete demo records
+      for (const record of demoRecords) {
+        await storage.deleteMedicalRecord(record.id, userId);
+      }
+
+      // Clear chat history
+      await storage.clearChatHistory(userId);
+
+      // Update user to not be demo user
+      await storage.upsertUser({
+        id: userId,
+        isDemoUser: false
+      });
+
+      // Log demo cleanup
+      await storage.createAuditLog({
+        userId,
+        action: 'demo_cleanup',
+        resourceType: 'system',
+        resourceId: 'demo',
+        details: { recordsDeleted: demoRecords.length },
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json({ 
+        message: "Demo data cleaned up successfully", 
+        recordsDeleted: demoRecords.length 
+      });
+    } catch (error) {
+      console.error("Error cleaning up demo:", error);
+      res.status(500).json({ message: "Failed to cleanup demo data" });
+    }
+  });
+
   // Stats routes
   app.get('/api/stats', isAuthenticated, async (req: any, res) => {
     try {

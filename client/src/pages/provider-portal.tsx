@@ -131,15 +131,48 @@ export default function ProviderPortal() {
         </div>
 
         {!accessedRecord ? (
-          <Card className="max-w-2xl mx-auto">
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <Shield className="mr-2 h-5 w-5" />
-                Secure Patient Record Access
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleAccess} className="space-y-6">
+          <div className="space-y-6">
+            {/* Demo Information Card */}
+            <Card className="max-w-2xl mx-auto bg-blue-50 border-blue-200">
+              <CardContent className="pt-6">
+                <div className="flex items-center mb-3">
+                  <Sparkles className="text-blue-600 mr-2 h-5 w-5" />
+                  <h3 className="font-semibold text-blue-900">Try the Demo</h3>
+                </div>
+                <p className="text-sm text-blue-800 mb-3">
+                  Experience the provider portal with sample patient data. Use these demo credentials:
+                </p>
+                <div className="bg-white rounded-lg p-3 border border-blue-200">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                    <div>
+                      <span className="font-medium text-gray-700">Access Code:</span>
+                      <div className="font-mono bg-gray-100 px-2 py-1 rounded mt-1">DEMO01</div>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">License #:</span>
+                      <div className="font-mono bg-gray-100 px-2 py-1 rounded mt-1">MD123456</div>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">Facility:</span>
+                      <div className="bg-gray-100 px-2 py-1 rounded mt-1">Demo Medical Center</div>
+                    </div>
+                  </div>
+                </div>
+                <p className="text-xs text-blue-700 mt-2">
+                  This demo includes 5 sample medical records with AI analysis capabilities.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="max-w-2xl mx-auto">
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <Shield className="mr-2 h-5 w-5" />
+                  Secure Patient Record Access
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleAccess} className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Access Code Input */}
                   <div>

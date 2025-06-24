@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import UploadModal from "@/components/upload-modal";
 import AIAssistant from "@/components/ai-assistant";
+import DemoBanner from "@/components/demo-banner";
 import { useState } from "react";
 
 export default function Dashboard() {
@@ -59,6 +60,11 @@ export default function Dashboard() {
 
   const { data: auditLogs } = useQuery({
     queryKey: ["/api/audit"],
+    enabled: isAuthenticated,
+  });
+
+  const { data: user } = useQuery({
+    queryKey: ["/api/auth/user"],
     enabled: isAuthenticated,
   });
 
@@ -103,6 +109,9 @@ export default function Dashboard() {
       <Navbar />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Demo Banner */}
+        <DemoBanner user={user} hasRecords={recentRecords && recentRecords.length > 0} />
+
         {/* Welcome Section */}
         <div className="mb-8">
           <div className="md:flex md:items-center md:justify-between">
