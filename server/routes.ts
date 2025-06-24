@@ -792,6 +792,324 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Hospital connection routes
+  app.post('/api/hospitals', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const hospitalData = {
+        ...req.body,
+        userId,
+      };
+
+      const hospital = await storage.createHospitalConnection(hospitalData);
+      
+      await storage.createAuditLog({
+        userId,
+        action: 'hospital_connect',
+        resourceType: 'hospital',
+        resourceId: hospital.id.toString(),
+        details: { hospitalName: hospital.hospitalName },
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json(hospital);
+    } catch (error) {
+      console.error("Error connecting hospital:", error);
+      res.status(500).json({ message: "Failed to connect hospital" });
+    }
+  });
+
+  app.get('/api/hospitals', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const hospitals = await storage.getHospitalConnections(userId);
+      res.json(hospitals);
+    } catch (error) {
+      console.error("Error fetching hospitals:", error);
+      res.status(500).json({ message: "Failed to fetch hospitals" });
+    }
+  });
+
+  app.delete('/api/hospitals/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const hospitalId = parseInt(req.params.id);
+      
+      await storage.deleteHospitalConnection(hospitalId, userId);
+      
+      await storage.createAuditLog({
+        userId,
+        action: 'hospital_disconnect',
+        resourceType: 'hospital',
+        resourceId: hospitalId.toString(),
+        details: {},
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json({ message: "Hospital disconnected successfully" });
+    } catch (error) {
+      console.error("Error disconnecting hospital:", error);
+      res.status(500).json({ message: "Failed to disconnect hospital" });
+    }
+  });
+
+  // Discharge record routes
+  app.get('/api/discharge-records', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const records = await storage.getDischargeRecords(userId);
+      res.json(records);
+    } catch (error) {
+      console.error("Error fetching discharge records:", error);
+      res.status(500).json({ message: "Failed to fetch discharge records" });
+    }
+  });
+
+  app.get('/api/discharge-records/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const recordId = parseInt(req.params.id);
+      const record = await storage.getDischargeRecord(recordId, userId);
+      
+      if (!record) {
+        return res.status(404).json({ message: "Discharge record not found" });
+      }
+      
+      res.json(record);
+    } catch (error) {
+      console.error("Error fetching discharge record:", error);
+      res.status(500).json({ message: "Failed to fetch discharge record" });
+    }
+  });
+
+  // Generate discharge request link
+  app.post('/api/generate-discharge-link', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { hospitalId, patientMrn } = req.body;
+
+      if (!hospitalId || !patientMrn) {
+        return res.status(400).json({ message: "Hospital ID and Patient MRN are required" });
+      }
+
+      const dischargeLink = await storage.generateDischargeLink(userId, hospitalId, patientMrn);
+      
+      await storage.createAuditLog({
+        userId,
+        action: 'discharge_link_generated',
+        resourceType: 'discharge_link',
+        resourceId: hospitalId,
+        details: { patientMrn, link: dischargeLink },
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json({ 
+        link: dischargeLink,
+        message: "Discharge link generated successfully. Share this with your healthcare provider."
+      });
+    } catch (error) {
+      console.error("Error generating discharge link:", error);
+      res.status(500).json({ message: "Failed to generate discharge link" });
+    }
+  });
+
+  // Public discharge record submission endpoint (used by hospitals)
+  app.get('/discharge/:token', async (req, res) => {
+    try {
+      const { token } = req.params;
+      const tokenRecord = await storage.getDischargeRequestToken(token);
+      
+      if (!tokenRecord) {
+        return res.status(404).send(`
+          <html>
+            <head><title>Invalid Discharge Link</title></head>
+            <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; padding: 20px;">
+              <h1 style="color: #dc3545;">Invalid or Expired Link</h1>
+              <p>This discharge link is either invalid or has expired. Please contact your healthcare provider for a new link.</p>
+            </body>
+          </html>
+        `);
+      }
+
+      // Render discharge upload form
+      res.send(`
+        <html>
+          <head>
+            <title>Hospital Discharge Record Upload - NestaBox</title>
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <style>
+              body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; line-height: 1.6; }
+              .header { background: #0066cc; color: white; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
+              .form-group { margin-bottom: 20px; }
+              label { display: block; margin-bottom: 5px; font-weight: bold; }
+              input, textarea, select { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 16px; }
+              textarea { height: 100px; }
+              .btn { background: #0066cc; color: white; padding: 12px 24px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; }
+              .btn:hover { background: #0052a3; }
+              .patient-info { background: #f8f9fa; padding: 15px; border-radius: 4px; margin-bottom: 20px; }
+              .required { color: red; }
+            </style>
+          </head>
+          <body>
+            <div class="header">
+              <h1>Hospital Discharge Record Upload</h1>
+              <p>Secure, HIPAA-compliant discharge record submission to NestaBox</p>
+            </div>
+
+            <div class="patient-info">
+              <h3>Patient Information</h3>
+              <p><strong>Hospital:</strong> ${tokenRecord.hospitalId}</p>
+              <p><strong>Medical Record Number:</strong> ${tokenRecord.patientMrn}</p>
+              <p><strong>Request Date:</strong> ${new Date(tokenRecord.requestedAt).toLocaleDateString()}</p>
+            </div>
+
+            <form id="dischargeForm" enctype="multipart/form-data">
+              <input type="hidden" name="token" value="${token}">
+              
+              <div class="form-group">
+                <label for="hospitalName">Hospital Name <span class="required">*</span></label>
+                <input type="text" id="hospitalName" name="hospitalName" required>
+              </div>
+
+              <div class="form-group">
+                <label for="admissionDate">Admission Date <span class="required">*</span></label>
+                <input type="datetime-local" id="admissionDate" name="admissionDate" required>
+              </div>
+
+              <div class="form-group">
+                <label for="dischargeDate">Discharge Date <span class="required">*</span></label>
+                <input type="datetime-local" id="dischargeDate" name="dischargeDate" required>
+              </div>
+
+              <div class="form-group">
+                <label for="attendingPhysician">Attending Physician</label>
+                <input type="text" id="attendingPhysician" name="attendingPhysician">
+              </div>
+
+              <div class="form-group">
+                <label for="primaryDiagnosis">Primary Diagnosis <span class="required">*</span></label>
+                <textarea id="primaryDiagnosis" name="primaryDiagnosis" required></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="dischargeInstructions">Discharge Instructions <span class="required">*</span></label>
+                <textarea id="dischargeInstructions" name="dischargeInstructions" required></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="followUpCare">Follow-up Care Instructions</label>
+                <textarea id="followUpCare" name="followUpCare"></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="medications">Discharge Medications</label>
+                <textarea id="medications" name="medications" placeholder="List medications with dosages and instructions"></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="dischargeDocument">Discharge Summary Document (PDF)</label>
+                <input type="file" id="dischargeDocument" name="dischargeDocument" accept=".pdf">
+              </div>
+
+              <button type="submit" class="btn">Submit Discharge Record</button>
+            </form>
+
+            <script>
+              document.getElementById('dischargeForm').onsubmit = async function(e) {
+                e.preventDefault();
+                const formData = new FormData(this);
+                
+                try {
+                  const response = await fetch('/api/discharge-submit', {
+                    method: 'POST',
+                    body: formData
+                  });
+                  
+                  if (response.ok) {
+                    document.body.innerHTML = \`
+                      <div style="text-align: center; padding: 50px;">
+                        <h1 style="color: #28a745;">✓ Discharge Record Submitted Successfully</h1>
+                        <p>The discharge record has been securely transmitted to the patient's NestaBox account.</p>
+                        <p>The patient will receive a notification and can access their records immediately.</p>
+                      </div>
+                    \`;
+                  } else {
+                    alert('Error submitting discharge record. Please try again.');
+                  }
+                } catch (error) {
+                  alert('Error submitting discharge record. Please try again.');
+                }
+              };
+            </script>
+          </body>
+        </html>
+      `);
+    } catch (error) {
+      console.error("Error serving discharge form:", error);
+      res.status(500).send("Internal server error");
+    }
+  });
+
+  // Hospital discharge record submission endpoint
+  app.post('/api/discharge-submit', async (req, res) => {
+    try {
+      const { token } = req.body;
+      const tokenRecord = await storage.getDischargeRequestToken(token);
+      
+      if (!tokenRecord) {
+        return res.status(404).json({ message: "Invalid or expired token" });
+      }
+
+      // Mark token as used
+      await storage.markTokenAsUsed(tokenRecord.id);
+
+      // Process discharge record data
+      const dischargeData = {
+        userId: tokenRecord.userId,
+        admissionDate: new Date(req.body.admissionDate),
+        dischargeDate: new Date(req.body.dischargeDate),
+        hospitalName: req.body.hospitalName,
+        attendingPhysician: req.body.attendingPhysician,
+        primaryDiagnosis: req.body.primaryDiagnosis,
+        dischargeInstructions: req.body.dischargeInstructions,
+        followUpCare: req.body.followUpCare,
+        medications: req.body.medications ? [req.body.medications] : [],
+        medicalRecordNumber: tokenRecord.patientMrn,
+        processingStatus: 'completed',
+        isProcessed: true,
+        stayDuration: Math.round((new Date(req.body.dischargeDate) - new Date(req.body.admissionDate)) / (1000 * 60 * 60)),
+      };
+
+      const dischargeRecord = await storage.createDischargeRecord(dischargeData);
+
+      // Create audit log
+      await storage.createAuditLog({
+        userId: tokenRecord.userId,
+        action: 'discharge_record_received',
+        resourceType: 'discharge_record',
+        resourceId: dischargeRecord.id.toString(),
+        details: { 
+          hospitalName: req.body.hospitalName,
+          submissionMethod: 'hospital_portal',
+          tokenUsed: token
+        },
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+      });
+
+      res.json({ 
+        message: "Discharge record submitted successfully",
+        recordId: dischargeRecord.id
+      });
+    } catch (error) {
+      console.error("Error submitting discharge record:", error);
+      res.status(500).json({ message: "Failed to submit discharge record" });
+    }
+  });
+
   // Audit routes
   app.get('/api/audit', isAuthenticated, async (req: any, res) => {
     try {

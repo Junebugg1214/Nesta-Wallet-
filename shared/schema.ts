@@ -274,6 +274,119 @@ export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 
+// Hospital discharge integration
+export const hospitalConnections = pgTable("hospital_connections", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  hospitalId: varchar("hospital_id").notNull(), // NPI or facility ID
+  hospitalName: varchar("hospital_name").notNull(),
+  hospitalSystem: varchar("hospital_system"), // e.g., "Kaiser Permanente", "Cleveland Clinic"
+  address: text("address"),
+  phone: varchar("phone"),
+  connectionType: varchar("connection_type").notNull(), // "hl7_fhir", "epic_mychart", "cerner", "manual"
+  patientMrn: varchar("patient_mrn"), // Medical Record Number at this facility
+  accessToken: text("access_token"), // Encrypted token for API access
+  refreshToken: text("refresh_token"), // For OAuth refresh
+  tokenExpiresAt: timestamp("token_expires_at"),
+  lastSyncAt: timestamp("last_sync_at"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const dischargeRecords = pgTable("discharge_records", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  hospitalConnectionId: integer("hospital_connection_id").references(() => hospitalConnections.id),
+  admissionDate: timestamp("admission_date").notNull(),
+  dischargeDate: timestamp("discharge_date").notNull(),
+  stayDuration: integer("stay_duration"), // Length of stay in hours
+  hospitalName: varchar("hospital_name").notNull(),
+  attendingPhysician: varchar("attending_physician"),
+  dischargingPhysician: varchar("discharging_physician"),
+  primaryDiagnosis: text("primary_diagnosis"),
+  secondaryDiagnoses: text("secondary_diagnoses").array(),
+  procedures: text("procedures").array(),
+  medications: text("medications").array(),
+  dischargeInstructions: text("discharge_instructions"),
+  followUpCare: text("follow_up_care"),
+  dietInstructions: text("diet_instructions"),
+  activityRestrictions: text("activity_restrictions"),
+  warningSignsToWatch: text("warning_signs_to_watch"),
+  emergencyContacts: jsonb("emergency_contacts"),
+  dischargeCondition: varchar("discharge_condition"), // "stable", "improved", "unchanged"
+  dischargeDisposition: varchar("discharge_disposition"), // "home", "skilled_nursing", "rehabilitation"
+  roomNumber: varchar("room_number"),
+  medicalRecordNumber: varchar("medical_record_number"),
+  encounterId: varchar("encounter_id"), // Hospital's encounter/visit ID
+  documentUrl: varchar("document_url"), // Link to full discharge summary PDF
+  documentSize: integer("document_size"),
+  isProcessed: boolean("is_processed").default(false),
+  processingStatus: varchar("processing_status").default("pending"), // "pending", "processing", "completed", "failed"
+  aiAnalysis: text("ai_analysis"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const dischargeRequestTokens = pgTable("discharge_request_tokens", {
+  id: serial("id").primaryKey(),
+  token: varchar("token").notNull().unique(), // Secure token for discharge link
+  userId: varchar("user_id").notNull().references(() => users.id),
+  hospitalId: varchar("hospital_id").notNull(),
+  patientMrn: varchar("patient_mrn").notNull(),
+  requestedAt: timestamp("requested_at").defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+  isUsed: boolean("is_used").default(false),
+  usedAt: timestamp("used_at"),
+  ipAddress: varchar("ip_address"),
+  userAgent: text("user_agent"),
+});
+
+// Relations for hospital integration
+export const hospitalConnectionsRelations = relations(hospitalConnections, ({ one, many }) => ({
+  user: one(users, {
+    fields: [hospitalConnections.userId],
+    references: [users.id],
+  }),
+  dischargeRecords: many(dischargeRecords),
+}));
+
+export const dischargeRecordsRelations = relations(dischargeRecords, ({ one }) => ({
+  user: one(users, {
+    fields: [dischargeRecords.userId],
+    references: [users.id],
+  }),
+  hospitalConnection: one(hospitalConnections, {
+    fields: [dischargeRecords.hospitalConnectionId],
+    references: [hospitalConnections.id],
+  }),
+}));
+
+export const dischargeRequestTokensRelations = relations(dischargeRequestTokens, ({ one }) => ({
+  user: one(users, {
+    fields: [dischargeRequestTokens.userId],
+    references: [users.id],
+  }),
+}));
+
+// Insert schemas for hospital integration
+export const insertHospitalConnectionSchema = createInsertSchema(hospitalConnections).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertDischargeRecordSchema = createInsertSchema(dischargeRecords).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertDischargeRequestTokenSchema = createInsertSchema(dischargeRequestTokens).omit({
+  id: true,
+  requestedAt: true,
+});
+
 // Pharmacy and medication types
 export type PharmacyConnection = typeof pharmacyConnections.$inferSelect;
 export type InsertPharmacyConnection = z.infer<typeof insertPharmacyConnectionSchema>;
@@ -281,3 +394,11 @@ export type Medication = typeof medications.$inferSelect;
 export type InsertMedication = z.infer<typeof insertMedicationSchema>;
 export type MedicationFill = typeof medicationFills.$inferSelect;
 export type InsertMedicationFill = z.infer<typeof insertMedicationFillSchema>;
+
+// Hospital integration types
+export type HospitalConnection = typeof hospitalConnections.$inferSelect;
+export type InsertHospitalConnection = z.infer<typeof insertHospitalConnectionSchema>;
+export type DischargeRecord = typeof dischargeRecords.$inferSelect;
+export type InsertDischargeRecord = z.infer<typeof insertDischargeRecordSchema>;
+export type DischargeRequestToken = typeof dischargeRequestTokens.$inferSelect;
+export type InsertDischargeRequestToken = z.infer<typeof insertDischargeRequestTokenSchema>;

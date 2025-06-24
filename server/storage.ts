@@ -70,6 +70,24 @@ export interface IStorage {
   createMedicationFill(fill: InsertMedicationFill): Promise<MedicationFill>;
   getMedicationFills(userId: string, medicationId?: number): Promise<MedicationFill[]>;
   syncPharmacyData(userId: string, pharmacyId: number): Promise<{ newFills: number; updatedMedications: number }>;
+
+  // Hospital connection operations
+  createHospitalConnection(connection: InsertHospitalConnection): Promise<HospitalConnection>;
+  getHospitalConnections(userId: string): Promise<HospitalConnection[]>;
+  updateHospitalConnection(id: number, updates: Partial<HospitalConnection>): Promise<HospitalConnection>;
+  deleteHospitalConnection(id: number, userId: string): Promise<void>;
+
+  // Discharge record operations
+  createDischargeRecord(record: InsertDischargeRecord): Promise<DischargeRecord>;
+  getDischargeRecords(userId: string): Promise<DischargeRecord[]>;
+  getDischargeRecord(id: number, userId: string): Promise<DischargeRecord | undefined>;
+  updateDischargeRecord(id: number, updates: Partial<DischargeRecord>): Promise<DischargeRecord>;
+  
+  // Discharge request token operations
+  createDischargeRequestToken(token: InsertDischargeRequestToken): Promise<DischargeRequestToken>;
+  getDischargeRequestToken(token: string): Promise<DischargeRequestToken | undefined>;
+  markTokenAsUsed(tokenId: number): Promise<void>;
+  generateDischargeLink(userId: string, hospitalId: string, patientMrn: string): Promise<string>;
 }
 
 export class DatabaseStorage implements IStorage {
