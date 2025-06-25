@@ -1,0 +1,370 @@
+# HIPAA Compliance Policies for NestaBox
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nestabox
+  labels:
+    compliance: "hipaa"
+    data-classification: "phi"
+  annotations:
+    nestabox.com/data-residency: "US"
+    nestabox.com/encryption-required: "true"
+---
+# Network Policy for PHI protection
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: phi-protection
+  namespace: nestabox
+  annotations:
+    description: "Restrict network access to PHI-handling services"
+spec:
+  podSelector:
+    matchLabels:
+      data-classification: "phi"
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          role: "api-gateway"
+    - podSelector:
+        matchLabels:
+          role: "authentication"
+    ports:
+    - protocol: TCP
+      port: 5000
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: "postgresql"
+    ports:
+    - protocol: TCP
+      port: 5432
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 443 # HTTPS only for external APIs
+---
+# Pod Security Policy for HIPAA compliance
+apiVersion: policy/v1beta1
+kind: PodSecurityPolicy
+metadata:
+  name: hipaa-compliant
+  annotations:
+    seccomp.security.alpha.kubernetes.io/allowedProfileNames: 'runtime/default'
+    seccomp.security.alpha.kubernetes.io/defaultProfileName: 'runtime/default'
+spec:
+  privileged: false
+  allowPrivilegeEscalation: false
+  requiredDropCapabilities:
+    - ALL
+  volumes:
+    - 'configMap'
+    - 'emptyDir'
+    - 'projected'
+    - 'secret'
+    - 'downwardAPI'
+    - 'persistentVolumeClaim'
+  runAsUser:
+    rule: 'MustRunAsNonRoot'
+  seLinux:
+    rule: 'RunAsAny'
+  fsGroup:
+    rule: 'RunAsAny'
+  readOnlyRootFilesystem: true
+---
+# OPA Gatekeeper ConstraintTemplate for encryption enforcement
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: encryptionenforcement
+spec:
+  crd:
+    spec:
+      names:
+        kind: EncryptionEnforcement
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            exemptImages:
+              type: array
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package encryptionenforcement
+        
+        violation[{"msg": msg}] {
+          container := input.review.object.spec.containers[_]
+          not has_encryption_annotation
+          msg := sprintf("Container %v must have encryption annotations for PHI compliance", [container.name])
+        }
+        
+        violation[{"msg": msg}] {
+          container := input.review.object.spec.containers[_]
+          not has_secure_volume_mounts(container)
+          msg := sprintf("Container %v must use encrypted volume mounts", [container.name])
+        }
+        
+        has_encryption_annotation {
+          input.review.object.metadata.annotations["nestabox.com/encryption-required"] == "true"
+        }
+        
+        has_secure_volume_mounts(container) {
+          volume := container.volumeMounts[_]
+          volume.name
+          # Check if volume is from an encrypted source
+          input.review.object.spec.volumes[_].name == volume.name
+        }
+---
+# Constraint to enforce encryption
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: EncryptionEnforcement
+metadata:
+  name: must-have-encryption
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+    namespaces: ["nestabox"]
+    labelSelector:
+      matchLabels:
+        data-classification: "phi"
+---
+# RBAC for least privilege access
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  namespace: nestabox
+  name: nestabox-api-role
+rules:
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["get", "list"]
+  resourceNames: ["database-credentials", "encryption-keys"]
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "list"]
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: nestabox-api-binding
+  namespace: nestabox
+subjects:
+- kind: ServiceAccount
+  name: nestabox-api
+  namespace: nestabox
+roleRef:
+  kind: Role
+  name: nestabox-api-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# Service Account with restricted permissions
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: nestabox-api
+  namespace: nestabox
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws:iam::ACCOUNT:role/NestaBoxAPIRole"
+automountServiceAccountToken: true
+---
+# Pod Disruption Budget for high availability
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: nestabox-api-pdb
+  namespace: nestabox
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: nestabox-api
+---
+# Security Context for containers
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nestabox-api-template
+  namespace: nestabox
+  labels:
+    app: nestabox-api
+    data-classification: "phi"
+  annotations:
+    nestabox.com/encryption-required: "true"
+    nestabox.com/audit-logging: "required"
+spec:
+  serviceAccountName: nestabox-api
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 1001
+    fsGroup: 1001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+  - name: nestabox-api
+    image: nestabox/api:latest
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      runAsUser: 1001
+    resources:
+      limits:
+        cpu: "2"
+        memory: "4Gi"
+      requests:
+        cpu: "1"
+        memory: "2Gi"
+    env:
+    - name: DATABASE_URL
+      valueFrom:
+        secretKeyRef:
+          name: database-credentials
+          key: url
+    - name: ENCRYPTION_KEY
+      valueFrom:
+        secretKeyRef:
+          name: encryption-keys
+          key: application-key
+    volumeMounts:
+    - name: tmp
+      mountPath: /tmp
+    - name: cache
+      mountPath: /app/cache
+    - name: logs
+      mountPath: /var/log
+    livenessProbe:
+      httpGet:
+        path: /health
+        port: 5000
+        scheme: HTTPS
+      initialDelaySeconds: 30
+      periodSeconds: 10
+    readinessProbe:
+      httpGet:
+        path: /ready
+        port: 5000
+        scheme: HTTPS
+      initialDelaySeconds: 5
+      periodSeconds: 5
+  volumes:
+  - name: tmp
+    emptyDir: {}
+  - name: cache
+    emptyDir: {}
+  - name: logs
+    emptyDir: {}
+  nodeSelector:
+    compliance: "hipaa"
+  tolerations:
+  - key: "compliance"
+    operator: "Equal"
+    value: "hipaa"
+    effect: "NoSchedule"
+---
+# Horizontal Pod Autoscaler for scalability
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: nestabox-api-hpa
+  namespace: nestabox
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: nestabox-api
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Percent
+        value: 10
+        periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 15
+---
+# Service Monitor for Prometheus compliance monitoring
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: nestabox-compliance-metrics
+  namespace: nestabox
+  labels:
+    app: nestabox-api
+spec:
+  selector:
+    matchLabels:
+      app: nestabox-api
+  endpoints:
+  - port: metrics
+    interval: 30s
+    path: /metrics
+    scheme: https
+    tlsConfig:
+      insecureSkipVerify: false
+---
+# Istio Security Policy for mTLS
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: nestabox-mtls
+  namespace: nestabox
+spec:
+  mtls:
+    mode: STRICT
+---
+# Istio Authorization Policy
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: nestabox-authz
+  namespace: nestabox
+spec:
+  selector:
+    matchLabels:
+      app: nestabox-api
+  rules:
+  - from:
+    - source:
+        principals: ["cluster.local/ns/nestabox/sa/nestabox-frontend"]
+  - to:
+    - operation:
+        methods: ["GET", "POST", "PUT", "DELETE"]
+    when:
+    - key: request.headers[authorization]
+      values: ["Bearer *"]

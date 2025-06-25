@@ -1,0 +1,511 @@
+# NestaBox CI/CD Pipeline with Security Gates
+name: NestaBox Production Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: nestabox.azurecr.io
+  NODE_VERSION: '20'
+  POSTGRES_VERSION: '15'
+
+jobs:
+  # Security Scanning
+  security-scan:
+    name: Security Scanning
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    # SAST - Static Application Security Testing
+    - name: Run CodeQL Analysis
+      uses: github/codeql-action/init@v3
+      with:
+        languages: typescript, javascript
+        queries: security-and-quality
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Build application
+      run: npm run build
+    
+    - name: Perform CodeQL Analysis
+      uses: github/codeql-action/analyze@v3
+    
+    # SAST with Semgrep
+    - name: Run Semgrep
+      uses: semgrep/semgrep-action@v1
+      with:
+        config: >-
+          p/security-audit
+          p/secrets
+          p/owasp-top-ten
+          p/hipaa
+        generateSarif: "1"
+    
+    - name: Upload Semgrep results to GitHub
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: semgrep.sarif
+    
+    # Dependency vulnerability scanning
+    - name: Run npm audit
+      run: npm audit --audit-level=high
+      continue-on-error: false
+    
+    - name: Run Snyk Security Scan
+      uses: snyk/actions/node@master
+      env:
+        SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      with:
+        args: --severity-threshold=high --fail-on=all
+    
+    # Secret scanning
+    - name: Run TruffleHog
+      uses: trufflesecurity/trufflehog@main
+      with:
+        path: ./
+        base: main
+        head: HEAD
+        extra_args: --debug --only-verified
+
+  # Software Bill of Materials (SBOM) Generation
+  sbom-generation:
+    name: Generate SBOM
+    runs-on: ubuntu-latest
+    needs: security-scan
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Generate SBOM with Syft
+      uses: anchore/sbom-action@v0
+      with:
+        path: ./
+        format: spdx-json
+        output-file: nestabox-sbom.spdx.json
+    
+    - name: Upload SBOM artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: nestabox-sbom
+        path: nestabox-sbom.spdx.json
+    
+    - name: Scan SBOM with Grype
+      uses: anchore/scan-action@v3
+      with:
+        sbom: nestabox-sbom.spdx.json
+        fail-build: true
+        severity-cutoff: high
+
+  # Unit and Integration Tests
+  test:
+    name: Test Suite
+    runs-on: ubuntu-latest
+    needs: security-scan
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: testpassword
+          POSTGRES_DB: nestabox_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Run database migrations
+      run: npm run db:migrate
+      env:
+        DATABASE_URL: postgresql://postgres:testpassword@localhost:5432/nestabox_test
+    
+    - name: Run unit tests
+      run: npm run test:unit
+      env:
+        NODE_ENV: test
+        DATABASE_URL: postgresql://postgres:testpassword@localhost:5432/nestabox_test
+    
+    - name: Run integration tests
+      run: npm run test:integration
+      env:
+        NODE_ENV: test
+        DATABASE_URL: postgresql://postgres:testpassword@localhost:5432/nestabox_test
+    
+    - name: Run E2E tests
+      run: npm run test:e2e
+      env:
+        NODE_ENV: test
+        DATABASE_URL: postgresql://postgres:testpassword@localhost:5432/nestabox_test
+    
+    - name: Generate test coverage
+      run: npm run test:coverage
+    
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage/lcov.info
+        flags: unittests
+        name: nestabox-coverage
+
+  # Build and Container Security
+  build:
+    name: Build and Scan
+    runs-on: ubuntu-latest
+    needs: [security-scan, test]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Setup Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    - name: Log in to Container Registry
+      uses: azure/docker-login@v1
+      with:
+        login-server: ${{ env.REGISTRY }}
+        username: ${{ secrets.REGISTRY_USERNAME }}
+        password: ${{ secrets.REGISTRY_PASSWORD }}
+    
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ env.REGISTRY }}/nestabox
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=sha,prefix={{branch}}-
+          type=raw,value=latest,enable={{is_default_branch}}
+    
+    - name: Build and push Docker image
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        platforms: linux/amd64,linux/arm64
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        build-args: |
+          BUILD_DATE=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
+          VCS_REF=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.revision'] }}
+          VERSION=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.version'] }}
+    
+    # Container image vulnerability scanning
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        image-ref: ${{ env.REGISTRY }}/nestabox:${{ github.sha }}
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+        exit-code: '1'
+        severity: 'CRITICAL,HIGH'
+    
+    - name: Upload Trivy scan results
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: 'trivy-results.sarif'
+    
+    - name: Run Hadolint Dockerfile scan
+      uses: hadolint/hadolint-action@v3.1.0
+      with:
+        dockerfile: Dockerfile
+        failure-threshold: error
+
+  # DAST - Dynamic Application Security Testing
+  dast-scan:
+    name: DAST Scan
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Deploy to staging environment
+      run: |
+        # Deploy to staging for DAST testing
+        kubectl apply -f infrastructure/k8s/staging/
+        kubectl wait --for=condition=available --timeout=300s deployment/nestabox-api -n staging
+    
+    - name: Run OWASP ZAP Full Scan
+      uses: zaproxy/action-full-scan@v0.8.0
+      with:
+        target: 'https://staging.nestabox.com'
+        rules_file_name: '.zap/rules.tsv'
+        cmd_options: '-a -j -m 10 -T 60'
+        fail_action: true
+    
+    - name: Run Nuclei vulnerability scanner
+      uses: projectdiscovery/nuclei-action@main
+      with:
+        target: 'https://staging.nestabox.com'
+        templates: 'cves,vulnerabilities,exposures'
+        output: 'nuclei-results.json'
+
+  # Infrastructure as Code Security
+  iac-security:
+    name: IaC Security Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Run Checkov
+      uses: bridgecrewio/checkov-action@master
+      with:
+        directory: infrastructure/
+        framework: terraform,kubernetes,dockerfile
+        output_format: sarif
+        output_file_path: checkov-report.sarif
+        quiet: true
+        soft_fail: false
+    
+    - name: Upload Checkov results
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: checkov-report.sarif
+    
+    - name: Run Terrascan
+      uses: tenable/terrascan-action@main
+      with:
+        iac_type: 'terraform'
+        iac_version: 'v1.5'
+        policy_type: 'aws'
+        only_warn: false
+        sarif_upload: true
+    
+    - name: Run kube-score
+      run: |
+        curl -L https://github.com/zegl/kube-score/releases/latest/download/kube-score_linux_amd64.tar.gz | tar xz
+        ./kube-score score infrastructure/k8s/**/*.yaml --output-format ci
+
+  # Compliance Validation
+  compliance-check:
+    name: Compliance Validation
+    runs-on: ubuntu-latest
+    needs: [security-scan, iac-security]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Run HIPAA compliance check
+      run: |
+        # Custom HIPAA compliance validation script
+        chmod +x scripts/hipaa-compliance-check.sh
+        ./scripts/hipaa-compliance-check.sh
+    
+    - name: Run SOC 2 compliance check
+      run: |
+        # Custom SOC 2 compliance validation script
+        chmod +x scripts/soc2-compliance-check.sh
+        ./scripts/soc2-compliance-check.sh
+    
+    - name: Validate encryption requirements
+      run: |
+        # Validate all data is encrypted at rest and in transit
+        chmod +x scripts/encryption-validation.sh
+        ./scripts/encryption-validation.sh
+
+  # Production Deployment (Zero Downtime)
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [build, dast-scan, compliance-check]
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: us-east-1
+    
+    - name: Update kubeconfig
+      run: |
+        aws eks update-kubeconfig --region us-east-1 --name nestabox-production-primary
+    
+    - name: Deploy with Helm (Blue-Green)
+      run: |
+        # Blue-Green deployment for zero downtime
+        helm upgrade --install nestabox-green infrastructure/helm/nestabox/ \
+          --namespace nestabox \
+          --values infrastructure/helm/nestabox/values-production.yaml \
+          --set image.tag=${{ github.sha }} \
+          --set deployment.color=green \
+          --wait --timeout=600s
+        
+        # Health check
+        kubectl wait --for=condition=available --timeout=300s deployment/nestabox-api-green -n nestabox
+        
+        # Switch traffic to green deployment
+        kubectl patch service nestabox-api -n nestabox -p '{"spec":{"selector":{"color":"green"}}}'
+        
+        # Remove blue deployment after successful switch
+        sleep 30
+        helm uninstall nestabox-blue -n nestabox || true
+    
+    - name: Run smoke tests
+      run: |
+        # Run production smoke tests
+        npm run test:smoke -- --env=production
+    
+    - name: Update deployment status
+      uses: deployments/actions@v1
+      with:
+        step: finish
+        token: ${{ github.token }}
+        status: ${{ job.status }}
+        deployment_id: ${{ steps.deployment.outputs.deployment_id }}
+        environment_url: https://app.nestabox.com
+
+  # Post-deployment Security Verification
+  post-deploy-security:
+    name: Post-Deployment Security
+    runs-on: ubuntu-latest
+    needs: deploy-production
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Run production security scan
+      run: |
+        # Verify security configurations in production
+        kubectl get networkpolicies -n nestabox
+        kubectl get podsecuritypolicies
+        kubectl get psp
+    
+    - name: Verify encryption at rest
+      run: |
+        # Verify database and storage encryption
+        aws rds describe-db-clusters --db-cluster-identifier nestabox-production-primary \
+          --query 'DBClusters[0].StorageEncrypted'
+    
+    - name: Check SSL/TLS configuration
+      run: |
+        # Verify SSL/TLS certificates and configuration
+        echo | openssl s_client -connect app.nestabox.com:443 -servername app.nestabox.com 2>/dev/null | \
+          openssl x509 -noout -dates -issuer -subject
+    
+    - name: Verify compliance policies
+      run: |
+        # Check that all compliance policies are active
+        kubectl get constrainttemplates
+        kubectl get constraints
+
+  # Monitoring and Alerting Setup
+  setup-monitoring:
+    name: Setup Monitoring
+    runs-on: ubuntu-latest
+    needs: deploy-production
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Configure monitoring dashboards
+      run: |
+        # Import Grafana dashboards for production monitoring
+        kubectl apply -f infrastructure/monitoring/grafana-dashboards.yaml
+    
+    - name: Setup alerting rules
+      run: |
+        # Configure Prometheus alerting rules
+        kubectl apply -f infrastructure/monitoring/alert-rules.yaml
+    
+    - name: Verify monitoring stack
+      run: |
+        # Verify all monitoring components are running
+        kubectl get pods -n monitoring
+        kubectl get servicemonitors -n nestabox
+
+# Workflow notifications
+  notify:
+    name: Notify Teams
+    runs-on: ubuntu-latest
+    needs: [deploy-production, post-deploy-security, setup-monitoring]
+    if: always()
+    
+    steps:
+    - name: Notify Slack
+      uses: 8398a7/action-slack@v3
+      with:
+        status: ${{ job.status }}
+        channel: '#deployments'
+        webhook_url: ${{ secrets.SLACK_WEBHOOK }}
+        fields: repo,message,commit,author,action,eventName,ref,workflow
+        custom_payload: |
+          {
+            text: "NestaBox deployment completed",
+            attachments: [{
+              color: '${{ job.status }}' === 'success' ? 'good' : 'danger',
+              fields: [{
+                title: 'Status',
+                value: '${{ job.status }}',
+                short: true
+              }, {
+                title: 'Environment',
+                value: 'Production',
+                short: true
+              }, {
+                title: 'Version',
+                value: '${{ github.sha }}',
+                short: true
+              }]
+            }]
+          }

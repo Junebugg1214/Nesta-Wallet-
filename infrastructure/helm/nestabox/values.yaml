@@ -1,0 +1,504 @@
+# NestaBox Helm Chart Values
+# Production-grade configuration with feature flags
+
+global:
+  environment: production
+  region: us-east-1
+  compliance:
+    hipaa: true
+    soc2: true
+    hitrust: true
+    tefca: true
+  
+  # Data residency configuration
+  dataResidency: "US"
+  encryptionRequired: true
+  
+  # Feature flags
+  featureFlags:
+    fhirR5Integration: false
+    webauthnHardwareKeys: false
+    verifiableCredentials: false
+    dynamicConsent: false
+    edgeAISummaries: false
+    providerCopilot: false
+    apiMarketplace: false
+    payerDashboards: false
+    wellnessModules: false
+    dataLicensing: false
+    bulkFhir: false
+    ePrescribe: false
+    ePA: false
+    qhinIntegration: false
+    
+  # Image configuration
+  image:
+    registry: "nestabox.azurecr.io"
+    pullPolicy: Always
+    tag: "v1.0.0"
+  
+  # Security configuration
+  security:
+    podSecurityStandards: "restricted"
+    networkPoliciesEnabled: true
+    mtlsEnabled: true
+    imageScanningEnabled: true
+
+# API Service Configuration
+api:
+  name: nestabox-api
+  replicaCount: 3
+  
+  image:
+    repository: nestabox/api
+    tag: "v1.0.0"
+    pullPolicy: Always
+  
+  # Security context
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 1001
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  
+  # Pod security context
+  podSecurityContext:
+    fsGroup: 1001
+    seccompProfile:
+      type: RuntimeDefault
+  
+  # Resource limits
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+    requests:
+      cpu: 1000m
+      memory: 2Gi
+  
+  # Autoscaling
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  
+  # Service configuration
+  service:
+    type: ClusterIP
+    port: 5000
+    targetPort: 5000
+    annotations:
+      service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+      service.beta.kubernetes.io/aws-load-balancer-backend-protocol: "tcp"
+  
+  # Health checks
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 5000
+      scheme: HTTPS
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  
+  readinessProbe:
+    httpGet:
+      path: /ready
+      port: 5000
+      scheme: HTTPS
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+  
+  # Environment variables
+  env:
+    - name: NODE_ENV
+      value: "production"
+    - name: DATABASE_URL
+      valueFrom:
+        secretKeyRef:
+          name: database-credentials
+          key: url
+    - name: OPENAI_API_KEY
+      valueFrom:
+        secretKeyRef:
+          name: openai-credentials
+          key: api-key
+    - name: ENCRYPTION_KEY
+      valueFrom:
+        secretKeyRef:
+          name: encryption-keys
+          key: application-key
+    - name: SESSION_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: session-secrets
+          key: session-secret
+    - name: FHIR_SERVER_URL
+      value: "https://fhir.nestabox.com/R5"
+    - name: FEATURE_FLAGS_URL
+      value: "https://flags.nestabox.com"
+  
+  # Volume mounts for temporary files
+  volumeMounts:
+    - name: tmp
+      mountPath: /tmp
+    - name: uploads
+      mountPath: /app/uploads
+    - name: logs
+      mountPath: /var/log
+  
+  volumes:
+    - name: tmp
+      emptyDir: {}
+    - name: uploads
+      persistentVolumeClaim:
+        claimName: nestabox-uploads
+    - name: logs
+      emptyDir: {}
+
+# Frontend Configuration
+frontend:
+  name: nestabox-frontend
+  replicaCount: 3
+  
+  image:
+    repository: nestabox/frontend
+    tag: "v1.0.0"
+    pullPolicy: Always
+  
+  # Security context
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 101  # nginx user
+    runAsGroup: 101
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1Gi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+  
+  # Autoscaling
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 8080
+
+# Database Configuration (PostgreSQL)
+database:
+  # Use external AWS RDS Aurora
+  external: true
+  host: "nestabox-aurora-cluster.cluster-xyz.us-east-1.rds.amazonaws.com"
+  port: 5432
+  database: "nestabox"
+  
+  # Connection pooling
+  pooling:
+    enabled: true
+    maxConnections: 100
+    idleTimeout: "10m"
+  
+  # Backup configuration
+  backup:
+    enabled: true
+    schedule: "0 2 * * *"
+    retention: "2555d"  # 7 years for HIPAA compliance
+  
+  # Monitoring
+  monitoring:
+    enabled: true
+    performanceInsights: true
+
+# Redis for caching and sessions
+redis:
+  enabled: true
+  architecture: replication
+  master:
+    count: 1
+    resources:
+      limits:
+        cpu: 500m
+        memory: 1Gi
+      requests:
+        cpu: 250m
+        memory: 512Mi
+  
+  replica:
+    replicaCount: 2
+    resources:
+      limits:
+        cpu: 300m
+        memory: 512Mi
+      requests:
+        cpu: 150m
+        memory: 256Mi
+  
+  # Security
+  auth:
+    enabled: true
+    existingSecret: "redis-credentials"
+    existingSecretPasswordKey: "password"
+  
+  # TLS encryption
+  tls:
+    enabled: true
+    existingSecret: "redis-tls"
+
+# Observability Stack
+observability:
+  prometheus:
+    enabled: true
+    retention: "2555d"  # 7 years
+    storageClass: "gp3-encrypted"
+    storageSize: "500Gi"
+  
+  grafana:
+    enabled: true
+    adminPassword: 
+      existingSecret: "grafana-credentials"
+      key: "admin-password"
+    
+    dashboards:
+      enabled: true
+      configMaps:
+        - nestabox-dashboards
+        - hipaa-compliance-dashboards
+        - security-dashboards
+  
+  alertmanager:
+    enabled: true
+    config:
+      global:
+        smtp_smarthost: "smtp.nestabox.com:587"
+        smtp_from: "alerts@nestabox.com"
+      
+      route:
+        group_by: ['alertname', 'severity']
+        group_wait: 10s
+        group_interval: 10s
+        repeat_interval: 1h
+        receiver: 'security-team'
+        routes:
+        - match:
+            severity: critical
+          receiver: 'oncall-team'
+        - match:
+            compliance: hipaa
+          receiver: 'compliance-team'
+      
+      receivers:
+      - name: 'security-team'
+        email_configs:
+        - to: 'security@nestabox.com'
+          subject: 'NestaBox Security Alert'
+      - name: 'oncall-team'
+        pagerduty_configs:
+        - service_key: 'YOUR_PAGERDUTY_KEY'
+      - name: 'compliance-team'
+        email_configs:
+        - to: 'compliance@nestabox.com'
+          subject: 'NestaBox Compliance Alert'
+  
+  jaeger:
+    enabled: true
+    storage:
+      type: elasticsearch
+      elasticsearch:
+        host: "elasticsearch.logging.svc.cluster.local"
+        port: 9200
+
+# Security Configuration
+security:
+  networkPolicies:
+    enabled: true
+    denyAll: true
+    allowedNamespaces:
+      - nestabox
+      - istio-system
+      - monitoring
+  
+  podSecurityPolicies:
+    enabled: true
+    restrictedProfile: true
+  
+  imageSecurity:
+    scanningEnabled: true
+    vulnerabilityThreshold: "HIGH"
+    
+  secrets:
+    external: true
+    provider: "aws-secrets-manager"
+    region: "us-east-1"
+
+# Compliance Configuration
+compliance:
+  hipaa:
+    enabled: true
+    auditLogging: true
+    encryptionAtRest: true
+    encryptionInTransit: true
+    accessLogging: true
+    retentionPeriod: "2555d"  # 7 years
+  
+  soc2:
+    enabled: true
+    accessControls: true
+    changeManagement: true
+    incidentResponse: true
+  
+  hitrust:
+    enabled: true
+    riskAssessment: true
+    securityControls: true
+    auditTrails: true
+
+# Backup and Disaster Recovery
+backup:
+  enabled: true
+  schedule: "0 2 * * *"
+  retention: "2555d"
+  crossRegion: true
+  encryption: true
+  
+  destinations:
+    - type: "s3"
+      bucket: "nestabox-backups-us-east-1"
+      region: "us-east-1"
+    - type: "s3"
+      bucket: "nestabox-backups-us-west-2"
+      region: "us-west-2"
+
+# Ingress Configuration
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/rate-limit: "100"
+    nginx.ingress.kubernetes.io/rate-limit-window: "1m"
+  
+  hosts:
+    - host: app.nestabox.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service:
+            name: nestabox-frontend
+            port: 80
+        - path: /api
+          pathType: Prefix
+          service:
+            name: nestabox-api
+            port: 5000
+  
+  tls:
+    - secretName: nestabox-tls
+      hosts:
+        - app.nestabox.com
+
+# FHIR Server Configuration (for R5 integration)
+fhirServer:
+  enabled: false  # Controlled by feature flag
+  replicaCount: 2
+  
+  image:
+    repository: "ibmcom/ibm-fhir-server"
+    tag: "4.11.1"
+  
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+    requests:
+      cpu: 1000m
+      memory: 2Gi
+  
+  persistence:
+    enabled: true
+    storageClass: "gp3-encrypted"
+    size: "100Gi"
+
+# Service Mesh (Istio)
+serviceMesh:
+  enabled: true
+  mtls:
+    mode: "STRICT"
+  
+  gateway:
+    hosts:
+      - "app.nestabox.com"
+    tls:
+      mode: "SIMPLE"
+      credentialName: "nestabox-tls"
+
+# Feature Flags Service
+featureFlags:
+  enabled: true
+  provider: "launchdarkly"
+  
+  # Default flag values
+  flags:
+    fhir-r5-integration: false
+    webauthn-hardware-keys: false
+    verifiable-credentials: false
+    dynamic-consent: false
+    edge-ai-summaries: false
+    provider-copilot: false
+    api-marketplace: false
+    payer-dashboards: false
+    wellness-modules: false
+    data-licensing: false
+
+# API Gateway Configuration
+apiGateway:
+  enabled: true
+  rateLimiting:
+    enabled: true
+    requestsPerMinute: 10000
+  
+  authentication:
+    jwt:
+      enabled: true
+      issuer: "https://auth.nestabox.com"
+    apiKey:
+      enabled: true
+  
+  cors:
+    allowCredentials: true
+    allowHeaders:
+      - "authorization"
+      - "content-type"
+      - "x-api-key"
+    allowMethods:
+      - "GET"
+      - "POST"
+      - "PUT"
+      - "DELETE"
+      - "OPTIONS"
+    allowOrigins:
+      - "https://app.nestabox.com"
