@@ -15,7 +15,7 @@ export default function Landing() {
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center">
               <Shield className="text-medical-blue text-2xl mr-3" />
-              <span className="text-xl font-bold text-gray-900">NestaBox</span>
+              <span className="text-xl font-bold text-gray-900">NestaWallet</span>
               <span className="ml-2 text-xs bg-healthcare-green text-white px-2 py-1 rounded-full">
                 HIPAA Compliant
               </span>
@@ -36,7 +36,7 @@ export default function Landing() {
             <span className="text-medical-blue">Your Control</span>
           </h1>
           <p className="text-xl text-gray-600 mb-8 max-w-3xl mx-auto">
-            NestaBox is a secure platform that gives you complete control over your medical records. 
+            NestaWallet is a secure platform that gives you complete control over your medical records. 
             Upload, organize, and share your health data with AI assistance and cryptographic security.
           </p>
           

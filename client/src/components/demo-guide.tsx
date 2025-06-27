@@ -24,7 +24,7 @@ export default function DemoGuide({ isVisible, onClose, currentStep = 0 }: DemoG
 
   const demoSteps = [
     {
-      title: "Welcome to NestaBox Demo",
+      title: "Welcome to NestaWallet Demo",
       description: "Experience the complete medical records platform with sample data.",
       icon: BookOpen,
       actions: ["Explore the dashboard with 5 sample medical records", "View AI-generated summaries and insights"]

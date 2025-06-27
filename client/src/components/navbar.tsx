@@ -32,7 +32,7 @@ export default function Navbar() {
             <Link href="/">
               <div className="flex-shrink-0 flex items-center cursor-pointer">
                 <Shield className="text-medical-blue text-2xl mr-3" />
-                <span className="text-xl font-bold text-gray-900">NestaBox</span>
+                <span className="text-xl font-bold text-gray-900">NestaWallet</span>
                 <Badge className="ml-2 text-xs bg-healthcare-green text-white">
                   HIPAA Compliant
                 </Badge>

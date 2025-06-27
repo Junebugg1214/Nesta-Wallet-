@@ -87,7 +87,7 @@ export default function DemoBanner({ user, hasRecords }: DemoBannerProps) {
             <div className="flex items-center mb-2">
               <Sparkles className="text-blue-600 mr-2 h-5 w-5" />
               <h3 className="text-lg font-semibold text-gray-900">
-                {user?.isDemoUser ? "Demo Mode Active" : "Try NestaBox Demo"}
+                {user?.isDemoUser ? "Demo Mode Active" : "Try NestaWallet Demo"}
               </h3>
               {user?.isDemoUser && (
                 <Badge variant="secondary" className="ml-2 bg-blue-100 text-blue-800">
@@ -99,7 +99,7 @@ export default function DemoBanner({ user, hasRecords }: DemoBannerProps) {
             {user?.isDemoUser ? (
               <div className="space-y-3">
                 <p className="text-sm text-gray-600">
-                  You're using demo data to explore NestaBox features. This includes sample medical records, 
+                  You're using demo data to explore NestaWallet features. This includes sample medical records, 
                   lab results, prescriptions, and AI chat history.
                 </p>
                 <div className="flex items-center space-x-4 text-xs text-gray-500">
@@ -147,7 +147,7 @@ export default function DemoBanner({ user, hasRecords }: DemoBannerProps) {
             ) : (
               <div className="space-y-3">
                 <p className="text-sm text-gray-600">
-                  Experience all NestaBox features with realistic sample data. Get instant access to:
+                  Experience all NestaWallet features with realistic sample data. Get instant access to:
                 </p>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                   <div className="flex items-center text-gray-600">
