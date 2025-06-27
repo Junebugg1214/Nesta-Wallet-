@@ -204,7 +204,7 @@ export class VerifiableCredentialsService {
           assertionMethod: [`${did}#key-1`],
           service: [{
             id: `${did}#nestabox-service`,
-            type: 'NestaBoxMedicalService',
+            type: 'NestaWalletMedicalService',
             serviceEndpoint: 'https://api.nestabox.com/credentials',
           }],
         };

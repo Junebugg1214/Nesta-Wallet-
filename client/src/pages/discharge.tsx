@@ -304,7 +304,7 @@ export default function Discharge() {
                   <li>Share the link with your healthcare team during admission</li>
                   <li>Upon discharge, staff submit your records digitally instead of printing</li>
                   <li>Receive instant notification and access your complete discharge summary</li>
-                  <li>All records are securely stored and organized in your NestaBox</li>
+                  <li>All records are securely stored and organized in your NestaWallet</li>
                 </ol>
               </div>
             </div>

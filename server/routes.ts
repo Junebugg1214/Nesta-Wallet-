@@ -988,7 +988,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.send(`
         <html>
           <head>
-            <title>Hospital Discharge Record Upload - NestaBox</title>
+            <title>Hospital Discharge Record Upload - NestaWallet</title>
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <style>
               body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; line-height: 1.6; }
@@ -1006,7 +1006,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           <body>
             <div class="header">
               <h1>Hospital Discharge Record Upload</h1>
-              <p>Secure, HIPAA-compliant discharge record submission to NestaBox</p>
+              <p>Secure, HIPAA-compliant discharge record submission to NestaWallet</p>
             </div>
 
             <div class="patient-info">
@@ -1082,7 +1082,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                     document.body.innerHTML = \`
                       <div style="text-align: center; padding: 50px;">
                         <h1 style="color: #28a745;">✓ Discharge Record Submitted Successfully</h1>
-                        <p>The discharge record has been securely transmitted to the patient's NestaBox account.</p>
+                        <p>The discharge record has been securely transmitted to the patient's NestaWallet account.</p>
                         <p>The patient will receive a notification and can access their records immediately.</p>
                       </div>
                     \`;
