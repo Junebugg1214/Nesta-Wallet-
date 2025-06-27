@@ -1,4 +1,4 @@
-# NestaBox Production Infrastructure
+# NestaWallet Production Infrastructure
 # Multi-region, self-healing cloud stack with IaC
 
 terraform {
@@ -97,7 +97,7 @@ provider "aws" {
 module "eks_primary" {
   source = "./modules/eks"
   
-  cluster_name    = "nestabox-${var.environment}-primary"
+  cluster_name    = "nestawallet-${var.environment}-primary"
   region          = var.regions[0]
   vpc_cidr        = "10.0.0.0/16"
   
@@ -147,7 +147,7 @@ module "eks_primary" {
 module "database_primary" {
   source = "./modules/rds"
   
-  cluster_identifier = "nestabox-${var.environment}-primary"
+  cluster_identifier = "nestawallet-${var.environment}-primary"
   engine            = "aurora-postgresql"
   engine_version    = "15.4"
   
@@ -161,7 +161,7 @@ module "database_primary" {
   maintenance_window     = "sun:04:00-sun:05:00"
   
   # Multi-region setup
-  global_cluster_identifier = "nestabox-${var.environment}-global"
+  global_cluster_identifier = "nestawallet-${var.environment}-global"
   enable_global_write_forwarding = true
   
   # Performance and monitoring
@@ -180,7 +180,7 @@ module "database_primary" {
 module "cdn" {
   source = "./modules/cloudfront"
   
-  domain_name = "app.nestabox.com"
+  domain_name = "app.nestawallet.com"
   
   # Security headers for HIPAA compliance
   security_headers = {
@@ -213,17 +213,17 @@ module "encryption" {
   # Region-based encryption keys
   keys = {
     database = {
-      description = "NestaBox database encryption key"
+      description = "NestaWallet database encryption key"
       policy      = data.aws_iam_policy_document.database_key_policy.json
     }
     
     application = {
-      description = "NestaBox application encryption key"
+      description = "NestaWallet application encryption key"
       policy      = data.aws_iam_policy_document.application_key_policy.json
     }
     
     backups = {
-      description = "NestaBox backup encryption key"
+      description = "NestaWallet backup encryption key"
       policy      = data.aws_iam_policy_document.backup_key_policy.json
     }
   }

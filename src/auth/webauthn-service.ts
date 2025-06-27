@@ -49,7 +49,7 @@ export interface AuthenticationChallenge {
 }
 
 export class WebAuthnService {
-  private readonly rpName = 'NestaBox';
+  private readonly rpName = 'NestaWallet';
   private readonly rpID: string;
   private readonly origin: string;
   private readonly expectedOrigin: string[];

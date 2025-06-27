@@ -1,5 +1,5 @@
 /**
- * Verifiable Credentials Service for NestaBox
+ * Verifiable Credentials Service for NestaWallet
  * Implements W3C Verifiable Credentials and Decentralized Identifiers (DIDs)
  */
 
@@ -123,7 +123,7 @@ export class VerifiableCredentialsService {
   private readonly contextUrls = [
     'https://www.w3.org/2018/credentials/v1',
     'https://w3id.org/security/suites/jws-2020/v1',
-    'https://nestabox.com/contexts/medical/v1'
+    'https://nestawallet.com/contexts/medical/v1'
   ];
 
   private keyPair?: CryptoKeyPair;
@@ -211,14 +211,14 @@ export class VerifiableCredentialsService {
         break;
 
       case 'nestabox':
-        // Custom NestaBox DID method
+        // Custom NestaWallet DID method
         const identifier = this.generateRandomIdentifier();
-        did = `did:nestabox:${identifier}`;
+        did = `did:nestawallet:${identifier}`;
         
         didDocument = {
           '@context': [
             'https://www.w3.org/ns/did/v1',
-            'https://nestabox.com/contexts/did/v1'
+            'https://nestawallet.com/contexts/did/v1'
           ],
           id: did,
           verificationMethod: [{
@@ -232,7 +232,7 @@ export class VerifiableCredentialsService {
           service: [{
             id: `${did}#medical-records`,
             type: 'MedicalRecordService',
-            serviceEndpoint: 'https://api.nestabox.com/fhir/R5',
+            serviceEndpoint: 'https://api.nestawallet.com/fhir/R5',
           }],
         };
         break;
@@ -331,7 +331,7 @@ export class VerifiableCredentialsService {
     const credential: ConsentCredential = {
       '@context': [
         ...this.contextUrls,
-        'https://nestabox.com/contexts/consent/v1'
+        'https://nestawallet.com/contexts/consent/v1'
       ],
       id: credentialId,
       type: ['VerifiableCredential', 'ConsentCredential'],
@@ -416,7 +416,7 @@ export class VerifiableCredentialsService {
         .setProtectedHeader({ alg: 'EdDSA', typ: 'JWT' })
         .setIssuedAt()
         .setIssuer(data.holderDID)
-        .setAudience(data.domain || 'https://nestabox.com')
+        .setAudience(data.domain || 'https://nestawallet.com')
         .sign(privateKey);
 
       presentation.proof = {
@@ -636,9 +636,9 @@ export class VerifiableCredentialsService {
           authentication: [`${did}#${keyId}`],
           assertionMethod: [`${did}#${keyId}`],
         };
-      } else if (did.startsWith('did:nestabox:')) {
-        // Resolve from NestaBox registry
-        const response = await fetch(`https://api.nestabox.com/dids/${did}`);
+      } else if (did.startsWith('did:nestawallet:')) {
+        // Resolve from NestaWallet registry
+        const response = await fetch(`https://api.nestawallet.com/dids/${did}`);
         if (response.ok) {
           return await response.json();
         }
@@ -665,7 +665,7 @@ export class VerifiableCredentialsService {
     };
 
     // In practice, you'd update a revocation registry
-    await fetch('https://api.nestabox.com/credentials/revocations', {
+    await fetch('https://api.nestawallet.com/credentials/revocations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(revocationEntry),

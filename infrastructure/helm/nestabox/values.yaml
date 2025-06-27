@@ -1,4 +1,4 @@
-# NestaBox Helm Chart Values
+# NestaWallet Helm Chart Values
 # Production-grade configuration with feature flags
 
 global:
@@ -33,7 +33,7 @@ global:
     
   # Image configuration
   image:
-    registry: "nestabox.azurecr.io"
+    registry: "nestawallet.azurecr.io"
     pullPolicy: Always
     tag: "v1.0.0"
   
@@ -50,7 +50,7 @@ api:
   replicaCount: 3
   
   image:
-    repository: nestabox/api
+    repository: nestawallet/api
     tag: "v1.0.0"
     pullPolicy: Always
   
@@ -171,7 +171,7 @@ frontend:
   replicaCount: 3
   
   image:
-    repository: nestabox/frontend
+    repository: nestawallet/frontend
     tag: "v1.0.0"
     pullPolicy: Always
   
@@ -212,7 +212,7 @@ database:
   external: true
   host: "nestabox-aurora-cluster.cluster-xyz.us-east-1.rds.amazonaws.com"
   port: 5432
-  database: "nestabox"
+  database: "nestawallet"
   
   # Connection pooling
   pooling:
@@ -283,7 +283,7 @@ observability:
     dashboards:
       enabled: true
       configMaps:
-        - nestabox-dashboards
+        - nestawallet-dashboards
         - hipaa-compliance-dashboards
         - security-dashboards
   
@@ -292,7 +292,7 @@ observability:
     config:
       global:
         smtp_smarthost: "smtp.nestabox.com:587"
-        smtp_from: "alerts@nestabox.com"
+        smtp_from: "alerts@nestawallet.com"
       
       route:
         group_by: ['alertname', 'severity']
@@ -311,15 +311,15 @@ observability:
       receivers:
       - name: 'security-team'
         email_configs:
-        - to: 'security@nestabox.com'
-          subject: 'NestaBox Security Alert'
+        - to: 'security@nestawallet.com'
+          subject: 'NestaWallet Security Alert'
       - name: 'oncall-team'
         pagerduty_configs:
         - service_key: 'YOUR_PAGERDUTY_KEY'
       - name: 'compliance-team'
         email_configs:
-        - to: 'compliance@nestabox.com'
-          subject: 'NestaBox Compliance Alert'
+        - to: 'compliance@nestawallet.com'
+          subject: 'NestaWallet Compliance Alert'
   
   jaeger:
     enabled: true
@@ -335,7 +335,7 @@ security:
     enabled: true
     denyAll: true
     allowedNamespaces:
-      - nestabox
+      - nestawallet
       - istio-system
       - monitoring
   
@@ -384,10 +384,10 @@ backup:
   
   destinations:
     - type: "s3"
-      bucket: "nestabox-backups-us-east-1"
+      bucket: "nestawallet-backups-us-east-1"
       region: "us-east-1"
     - type: "s3"
-      bucket: "nestabox-backups-us-west-2"
+      bucket: "nestawallet-backups-us-west-2"
       region: "us-west-2"
 
 # Ingress Configuration
@@ -403,23 +403,23 @@ ingress:
     nginx.ingress.kubernetes.io/rate-limit-window: "1m"
   
   hosts:
-    - host: app.nestabox.com
+    - host: app.nestawallet.com
       paths:
         - path: /
           pathType: Prefix
           service:
-            name: nestabox-frontend
+            name: nestawallet-frontend
             port: 80
         - path: /api
           pathType: Prefix
           service:
-            name: nestabox-api
+            name: nestawallet-api
             port: 5000
   
   tls:
-    - secretName: nestabox-tls
+    - secretName: nestawallet-tls
       hosts:
-        - app.nestabox.com
+        - app.nestawallet.com
 
 # FHIR Server Configuration (for R5 integration)
 fhirServer:
@@ -451,10 +451,10 @@ serviceMesh:
   
   gateway:
     hosts:
-      - "app.nestabox.com"
+      - "app.nestawallet.com"
     tls:
       mode: "SIMPLE"
-      credentialName: "nestabox-tls"
+      credentialName: "nestawallet-tls"
 
 # Feature Flags Service
 featureFlags:
@@ -501,4 +501,4 @@ apiGateway:
       - "DELETE"
       - "OPTIONS"
     allowOrigins:
-      - "https://app.nestabox.com"
+      - "https://app.nestawallet.com"

@@ -1,4 +1,4 @@
-# HIPAA Compliance Policies for NestaBox
+# HIPAA Compliance Policies for NestaWallet
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -133,7 +133,7 @@ spec:
     kinds:
       - apiGroups: [""]
         kinds: ["Pod"]
-    namespaces: ["nestabox"]
+    namespaces: ["nestawallet"]
     labelSelector:
       matchLabels:
         data-classification: "phi"
@@ -142,8 +142,8 @@ spec:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  namespace: nestabox
-  name: nestabox-api-role
+  namespace: nestawallet
+  name: nestawallet-api-role
 rules:
 - apiGroups: [""]
   resources: ["secrets"]
@@ -159,8 +159,8 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: nestabox-api-binding
-  namespace: nestabox
+  name: nestawallet-api-binding
+  namespace: nestawallet
 subjects:
 - kind: ServiceAccount
   name: nestabox-api
@@ -177,15 +177,15 @@ metadata:
   name: nestabox-api
   namespace: nestabox
   annotations:
-    eks.amazonaws.com/role-arn: "arn:aws:iam::ACCOUNT:role/NestaBoxAPIRole"
+    eks.amazonaws.com/role-arn: "arn:aws:iam::ACCOUNT:role/NestaWalletAPIRole"
 automountServiceAccountToken: true
 ---
 # Pod Disruption Budget for high availability
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: nestabox-api-pdb
-  namespace: nestabox
+  name: nestawallet-api-pdb
+  namespace: nestawallet
 spec:
   minAvailable: 2
   selector:
@@ -196,16 +196,16 @@ spec:
 apiVersion: v1
 kind: Pod
 metadata:
-  name: nestabox-api-template
-  namespace: nestabox
+  name: nestawallet-api-template
+  namespace: nestawallet
   labels:
     app: nestabox-api
     data-classification: "phi"
   annotations:
-    nestabox.com/encryption-required: "true"
-    nestabox.com/audit-logging: "required"
+    nestawallet.com/encryption-required: "true"
+    nestawallet.com/audit-logging: "required"
 spec:
-  serviceAccountName: nestabox-api
+  serviceAccountName: nestawallet-api
   securityContext:
     runAsNonRoot: true
     runAsUser: 1001
@@ -214,8 +214,8 @@ spec:
     seccompProfile:
       type: RuntimeDefault
   containers:
-  - name: nestabox-api
-    image: nestabox/api:latest
+  - name: nestawallet-api
+    image: nestawallet/api:latest
     securityContext:
       allowPrivilegeEscalation: false
       capabilities:
@@ -282,13 +282,13 @@ spec:
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: nestabox-api-hpa
-  namespace: nestabox
+  name: nestawallet-api-hpa
+  namespace: nestawallet
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: nestabox-api
+    name: nestawallet-api
   minReplicas: 3
   maxReplicas: 20
   metrics:
@@ -322,8 +322,8 @@ spec:
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
-  name: nestabox-compliance-metrics
-  namespace: nestabox
+  name: nestawallet-compliance-metrics
+  namespace: nestawallet
   labels:
     app: nestabox-api
 spec:
@@ -342,8 +342,8 @@ spec:
 apiVersion: security.istio.io/v1beta1
 kind: PeerAuthentication
 metadata:
-  name: nestabox-mtls
-  namespace: nestabox
+  name: nestawallet-mtls
+  namespace: nestawallet
 spec:
   mtls:
     mode: STRICT
@@ -352,8 +352,8 @@ spec:
 apiVersion: security.istio.io/v1beta1
 kind: AuthorizationPolicy
 metadata:
-  name: nestabox-authz
-  namespace: nestabox
+  name: nestawallet-authz
+  namespace: nestawallet
 spec:
   selector:
     matchLabels:
@@ -361,7 +361,7 @@ spec:
   rules:
   - from:
     - source:
-        principals: ["cluster.local/ns/nestabox/sa/nestabox-frontend"]
+        principals: ["cluster.local/ns/nestawallet/sa/nestawallet-frontend"]
   - to:
     - operation:
         methods: ["GET", "POST", "PUT", "DELETE"]

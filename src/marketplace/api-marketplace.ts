@@ -1,5 +1,5 @@
 /**
- * NestaBox API Marketplace
+ * NestaWallet API Marketplace
  * Revenue flywheel through open API ecosystem and developer partnerships
  */
 

@@ -1,5 +1,5 @@
 /**
- * FHIR R5 Client for NestaBox
+ * FHIR R5 Client for NestaWallet
  * Implements full FHIR R5 specification for healthcare interoperability
  */
 
@@ -450,7 +450,7 @@ export class FHIRR5Client {
   }
 
   /**
-   * Convert NestaBox medical record to FHIR resources
+   * Convert NestaWallet medical record to FHIR resources
    */
   convertToFHIR(medicalRecord: any): R5.Bundle {
     const bundle: R5.Bundle = {
@@ -520,7 +520,7 @@ export class FHIRR5Client {
   }
 
   /**
-   * Map NestaBox categories to FHIR document categories
+   * Map NestaWallet categories to FHIR document categories
    */
   private mapCategoryToFHIR(category: string): string {
     const categoryMap: Record<string, string> = {

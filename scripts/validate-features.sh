@@ -1,5 +1,5 @@
 #!/bin/bash
-# NestaBox Feature Validation Script
+# NestaWallet Feature Validation Script
 # Comprehensive validation of all implemented features
 
 set -euo pipefail
@@ -287,7 +287,7 @@ validate_navigation() {
 
 # Main validation function
 main() {
-    log "Starting comprehensive NestaBox feature validation"
+    log "Starting comprehensive NestaWallet feature validation"
     log "======================================================="
     
     # Run all validation suites
@@ -310,7 +310,7 @@ main() {
     log "Failed: ${failed_features}"
     
     if [ ${failed_features} -eq 0 ]; then
-        log "🎉 All features validation passed! NestaBox is production-ready."
+        log "🎉 All features validation passed! NestaWallet is production-ready."
         exit 0
     else
         warn "⚠️  ${failed_features} feature(s) failed validation. Review and fix before deployment."

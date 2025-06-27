@@ -1,8 +1,8 @@
-# NestaBox - HIPAA Compliant Medical Records Platform
+# NestaWallet - HIPAA Compliant Medical Records Platform
 
 ## Overview
 
-NestaBox is a secure, HIPAA-compliant medical records management platform that allows patients to upload, organize, and share their health documents with AI-powered analysis capabilities. The application provides a patient portal for managing medical records and a provider portal for accessing shared records through secure access codes.
+NestaWallet is a secure, HIPAA-compliant medical records management platform that allows patients to upload, organize, and share their health documents with AI-powered analysis capabilities. The application provides a patient portal for managing medical records and a provider portal for accessing shared records through secure access codes.
 
 ## System Architecture
 

@@ -1,5 +1,5 @@
 /**
- * Dynamic Consent Marketplace for NestaBox
+ * Dynamic Consent Marketplace for NestaWallet
  * Patient-controlled data sharing with granular consent management
  */
 

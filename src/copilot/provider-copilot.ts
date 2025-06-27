@@ -1,5 +1,5 @@
 /**
- * Provider Copilot Service for NestaBox
+ * Provider Copilot Service for NestaWallet
  * AI-powered assistant for healthcare providers with read-only chart queries
  */
 
@@ -329,7 +329,7 @@ Format as JSON array with the specified structure.
    * Build system prompt for clinical context
    */
   private buildSystemPrompt(provider: { npi: string; name: string; specialty: string }): string {
-    return `You are a clinical AI assistant integrated into the NestaBox EHR system, providing decision support to ${provider.name} (NPI: ${provider.npi}), a ${provider.specialty} specialist.
+    return `You are a clinical AI assistant integrated into the NestaWallet EHR system, providing decision support to ${provider.name} (NPI: ${provider.npi}), a ${provider.specialty} specialist.
 
 Your role is to:
 1. Answer clinical questions based on patient data

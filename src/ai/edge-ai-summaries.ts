@@ -1,5 +1,5 @@
 /**
- * Edge AI Summaries for NestaBox
+ * Edge AI Summaries for NestaWallet
  * On-device processing for real-time medical record insights and privacy protection
  */
 

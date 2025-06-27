@@ -1,11 +1,11 @@
-# NestaBox Feature Flag Configuration
+# NestaWallet Feature Flag Configuration
 # Controlled rollout of production-grade capabilities
 
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: nestabox-feature-flags
-  namespace: nestabox
+  name: nestawallet-feature-flags
+  namespace: nestawallet
   labels:
     app: nestabox
     component: feature-flags
@@ -99,8 +99,8 @@ data:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: nestabox-rollout-rules
-  namespace: nestabox
+  name: nestawallet-rollout-rules
+  namespace: nestawallet
 data:
   rollout-config.yaml: |
     rollouts:
@@ -188,11 +188,11 @@ apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: feature-flags-monitor
-  namespace: nestabox
+  namespace: nestawallet
 spec:
   selector:
     matchLabels:
-      app: nestabox
+      app: nestawallet
       component: feature-flags
   endpoints:
   - port: metrics
@@ -204,8 +204,8 @@ spec:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: nestabox-ab-tests
-  namespace: nestabox
+  name: nestawallet-ab-tests
+  namespace: nestawallet
 data:
   ab-tests.yaml: |
     experiments:
@@ -262,8 +262,8 @@ data:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: nestabox-circuit-breakers
-  namespace: nestabox
+  name: nestawallet-circuit-breakers
+  namespace: nestawallet
 data:
   circuit-breakers.yaml: |
     breakers:
@@ -304,8 +304,8 @@ data:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: nestabox-rollback-plans
-  namespace: nestabox
+  name: nestawallet-rollback-plans
+  namespace: nestawallet
 data:
   rollback-plans.yaml: |
     rollback_triggers:
@@ -357,8 +357,8 @@ data:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: nestabox-feature-docs
-  namespace: nestabox
+  name: nestawallet-feature-docs
+  namespace: nestawallet
 data:
   acceptance-tests.yaml: |
     feature_tests:

@@ -1,5 +1,5 @@
-# NestaBox CI/CD Pipeline with Security Gates
-name: NestaBox Production Pipeline
+# NestaWallet CI/CD Pipeline with Security Gates
+name: NestaWallet Production Pipeline
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 env:
-  REGISTRY: nestabox.azurecr.io
+  REGISTRY: nestawallet.azurecr.io
   NODE_VERSION: '20'
   POSTGRES_VERSION: '15'
 
@@ -217,7 +217,7 @@ jobs:
       id: meta
       uses: docker/metadata-action@v5
       with:
-        images: ${{ env.REGISTRY }}/nestabox
+        images: ${{ env.REGISTRY }}/nestawallet
         tags: |
           type=ref,event=branch
           type=ref,event=pr
@@ -243,7 +243,7 @@ jobs:
     - name: Run Trivy vulnerability scanner
       uses: aquasecurity/trivy-action@master
       with:
-        image-ref: ${{ env.REGISTRY }}/nestabox:${{ github.sha }}
+        image-ref: ${{ env.REGISTRY }}/nestawallet:${{ github.sha }}
         format: 'sarif'
         output: 'trivy-results.sarif'
         exit-code: '1'
@@ -381,27 +381,27 @@ jobs:
     
     - name: Update kubeconfig
       run: |
-        aws eks update-kubeconfig --region us-east-1 --name nestabox-production-primary
+        aws eks update-kubeconfig --region us-east-1 --name nestawallet-production-primary
     
     - name: Deploy with Helm (Blue-Green)
       run: |
         # Blue-Green deployment for zero downtime
-        helm upgrade --install nestabox-green infrastructure/helm/nestabox/ \
-          --namespace nestabox \
-          --values infrastructure/helm/nestabox/values-production.yaml \
+        helm upgrade --install nestawallet-green infrastructure/helm/nestawallet/ \
+          --namespace nestawallet \
+          --values infrastructure/helm/nestawallet/values-production.yaml \
           --set image.tag=${{ github.sha }} \
           --set deployment.color=green \
           --wait --timeout=600s
         
         # Health check
-        kubectl wait --for=condition=available --timeout=300s deployment/nestabox-api-green -n nestabox
+        kubectl wait --for=condition=available --timeout=300s deployment/nestawallet-api-green -n nestawallet
         
         # Switch traffic to green deployment
-        kubectl patch service nestabox-api -n nestabox -p '{"spec":{"selector":{"color":"green"}}}'
+        kubectl patch service nestawallet-api -n nestawallet -p '{"spec":{"selector":{"color":"green"}}}'
         
         # Remove blue deployment after successful switch
         sleep 30
-        helm uninstall nestabox-blue -n nestabox || true
+        helm uninstall nestawallet-blue -n nestawallet || true
     
     - name: Run smoke tests
       run: |
@@ -415,7 +415,7 @@ jobs:
         token: ${{ github.token }}
         status: ${{ job.status }}
         deployment_id: ${{ steps.deployment.outputs.deployment_id }}
-        environment_url: https://app.nestabox.com
+        environment_url: https://app.nestawallet.com
 
   # Post-deployment Security Verification
   post-deploy-security:
@@ -491,7 +491,7 @@ jobs:
         fields: repo,message,commit,author,action,eventName,ref,workflow
         custom_payload: |
           {
-            text: "NestaBox deployment completed",
+            text: "NestaWallet deployment completed",
             attachments: [{
               color: '${{ job.status }}' === 'success' ? 'good' : 'danger',
               fields: [{

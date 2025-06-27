@@ -1,13 +1,13 @@
 #!/bin/bash
-# NestaBox Production Deployment Script
+# NestaWallet Production Deployment Script
 # Zero-downtime deployment with comprehensive validation
 
 set -euo pipefail
 
 # Configuration
 ENVIRONMENT=${ENVIRONMENT:-production}
-CLUSTER_NAME="nestabox-${ENVIRONMENT}-primary"
-NAMESPACE="nestabox"
+CLUSTER_NAME="nestawallet-${ENVIRONMENT}-primary"
+NAMESPACE="nestawallet"
 BACKUP_RETENTION="2555d"
 TIMEOUT="600s"
 
@@ -307,7 +307,7 @@ rollback_deployment() {
 
 # Main deployment flow
 main() {
-    log "Starting NestaBox production deployment"
+    log "Starting NestaWallet production deployment"
     
     # Trap errors for rollback
     trap rollback_deployment ERR
@@ -332,10 +332,10 @@ main() {
     # Cleanup
     rm -f /tmp/backup_id
     
-    log "NestaBox production deployment completed successfully"
-    log "Application available at: https://app.nestabox.com"
-    log "API documentation: https://api.nestabox.com/docs"
-    log "Monitoring dashboard: https://monitoring.nestabox.com"
+    log "NestaWallet production deployment completed successfully"
+    log "Application available at: https://app.nestawallet.com"
+    log "API documentation: https://api.nestawallet.com/docs"
+    log "Monitoring dashboard: https://monitoring.nestawallet.com"
 }
 
 # Script execution

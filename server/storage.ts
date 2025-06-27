@@ -525,7 +525,7 @@ export class DatabaseStorage implements IStorage {
       used: false
     });
 
-    return `https://nestabox.com/discharge/submit/${token}`;
+    return `https://nestawallet.com/discharge/submit/${token}`;
   }
 
   // Stats operations

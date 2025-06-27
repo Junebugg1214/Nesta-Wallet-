@@ -1,11 +1,11 @@
 #!/bin/bash
-# NestaBox Compliance Validation Script
+# NestaWallet Compliance Validation Script
 # Automated compliance checking for HIPAA, SOC 2, HITRUST, and TEFCA
 
 set -euo pipefail
 
 # Configuration
-NAMESPACE="nestabox"
+NAMESPACE="nestawallet"
 COMPLIANCE_REPORT_DIR="/tmp/compliance-reports"
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 
@@ -502,7 +502,7 @@ EOF
 
 # Main execution
 main() {
-    log "Starting comprehensive compliance validation for NestaBox"
+    log "Starting comprehensive compliance validation for NestaWallet"
     
     # Validate each compliance framework
     validate_hipaa
@@ -532,7 +532,7 @@ main() {
     
     if [ ${total_issues} -eq 0 ]; then
         log "🎉 All compliance frameworks validated successfully!"
-        log "NestaBox is ready for production deployment"
+        log "NestaWallet is ready for production deployment"
     else
         warn "⚠️  Compliance issues found. Address before production deployment"
         log "Detailed reports available in: ${COMPLIANCE_REPORT_DIR}"
