@@ -44,9 +44,25 @@ export default function ProviderPortal() {
       });
     },
     onError: (error) => {
+      let title = "Access Denied";
+      let description = "Invalid access code or credentials";
+      
+      if (error.message?.includes("404")) {
+        title = "Patient Record Not Found";
+        description = "The patient record associated with this access code was not found. Please verify the access code is correct and hasn't expired.";
+      } else if (error.message?.includes("expired")) {
+        title = "Access Code Expired";
+        description = "This access code has expired. Please request a new access code from the patient.";
+      } else if (error.message?.includes("already used")) {
+        title = "Access Code Already Used";
+        description = "This access code has already been used. Please request a new access code from the patient.";
+      } else if (error.message) {
+        description = error.message;
+      }
+      
       toast({
-        title: "Access Denied",
-        description: error.message || "Invalid access code or credentials",
+        title,
+        description,
         variant: "destructive",
       });
     },
