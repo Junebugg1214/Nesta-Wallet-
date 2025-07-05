@@ -229,6 +229,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getShareByAccessCode(accessCode: string): Promise<RecordShare | undefined> {
+    console.log('Looking for access code:', accessCode);
     const [share] = await db
       .select()
       .from(recordShares)
@@ -239,6 +240,7 @@ export class DatabaseStorage implements IStorage {
           gte(recordShares.expiresAt, new Date())
         )
       );
+    console.log('Found share:', share);
     return share;
   }
 

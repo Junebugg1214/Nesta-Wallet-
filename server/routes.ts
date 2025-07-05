@@ -277,6 +277,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const share = await storage.getShareByAccessCode(accessCode);
+      console.log('Provider access attempt:', { accessCode, share });
       if (!share) {
         return res.status(404).json({ message: "Invalid or expired access code" });
       }
