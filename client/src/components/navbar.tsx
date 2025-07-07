@@ -97,6 +97,17 @@ export default function Navbar() {
                 Digital Twin
               </a>
             </Link>
+            <Link href="/ehr-integration">
+              <a 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+                  isActive("/ehr-integration") 
+                    ? "text-medical-blue border-medical-blue" 
+                    : "text-gray-500 hover:text-gray-700 border-transparent"
+                }`}
+              >
+                EHR Integration
+              </a>
+            </Link>
             <Link href="/provider">
               <a 
                 className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${

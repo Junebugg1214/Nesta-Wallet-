@@ -10,6 +10,7 @@ import Records from "@/pages/records";
 import Medications from "@/pages/medications";
 import Discharge from "@/pages/discharge";
 import DigitalTwin from "@/pages/digital-twin";
+import EhrIntegration from "@/pages/ehr-integration";
 import ProviderPortal from "@/pages/provider-portal";
 import NotFound from "@/pages/not-found";
 
@@ -28,6 +29,7 @@ function Router() {
           <Route path="/medications" component={Medications} />
           <Route path="/discharge" component={Discharge} />
           <Route path="/digital-twin" component={DigitalTwin} />
+          <Route path="/ehr-integration" component={EhrIntegration} />
           <Route path="/provider" component={ProviderPortal} />
         </>
       )}

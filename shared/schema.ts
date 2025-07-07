@@ -511,3 +511,121 @@ export type HealthPrediction = typeof healthPredictions.$inferSelect;
 export type InsertHealthPrediction = z.infer<typeof insertHealthPredictionSchema>;
 export type TwinInsight = typeof twinInsights.$inferSelect;
 export type InsertTwinInsight = z.infer<typeof insertTwinInsightSchema>;
+
+// EHR/EMR Integration tables
+export const ehrConnections = pgTable("ehr_connections", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  ehrSystem: varchar("ehr_system").notNull(), // epic, cerner, allscripts, athenahealth, etc.
+  facilityName: varchar("facility_name").notNull(),
+  facilityId: varchar("facility_id"), // External facility identifier
+  apiEndpoint: varchar("api_endpoint"),
+  clientId: varchar("client_id"),
+  encryptedTokens: text("encrypted_tokens"), // Encrypted OAuth tokens
+  patientId: varchar("patient_id"), // Patient ID in the EHR system
+  mrn: varchar("mrn"), // Medical Record Number
+  connectionStatus: varchar("connection_status").notNull().default("pending"), // pending, active, expired, error
+  lastSync: timestamp("last_sync"),
+  syncEnabled: boolean("sync_enabled").notNull().default(true),
+  consentGiven: boolean("consent_given").notNull().default(false),
+  consentDate: timestamp("consent_date"),
+  errorMessage: text("error_message"),
+  metadata: jsonb("metadata").default('{}'), // Additional EHR-specific data
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const ehrSyncLogs = pgTable("ehr_sync_logs", {
+  id: serial("id").primaryKey(),
+  connectionId: integer("connection_id").notNull().references(() => ehrConnections.id, { onDelete: "cascade" }),
+  syncType: varchar("sync_type").notNull(), // full, incremental, manual
+  status: varchar("status").notNull(), // success, error, partial
+  recordsProcessed: integer("records_processed").default(0),
+  recordsAdded: integer("records_added").default(0),
+  recordsUpdated: integer("records_updated").default(0),
+  errors: jsonb("errors").default('[]'),
+  startTime: timestamp("start_time").defaultNow(),
+  endTime: timestamp("end_time"),
+  duration: integer("duration"), // in milliseconds
+  metadata: jsonb("metadata").default('{}'),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const fhirResources = pgTable("fhir_resources", {
+  id: serial("id").primaryKey(),
+  connectionId: integer("connection_id").notNull().references(() => ehrConnections.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  resourceType: varchar("resource_type").notNull(), // Patient, Observation, DiagnosticReport, etc.
+  resourceId: varchar("resource_id").notNull(), // FHIR resource ID
+  versionId: varchar("version_id"),
+  lastUpdated: timestamp("last_updated"),
+  resourceData: jsonb("resource_data").notNull(), // Complete FHIR resource
+  mappedRecordId: integer("mapped_record_id").references(() => medicalRecords.id),
+  processingStatus: varchar("processing_status").notNull().default("pending"), // pending, processed, error
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const ehrMappings = pgTable("ehr_mappings", {
+  id: serial("id").primaryKey(),
+  ehrSystem: varchar("ehr_system").notNull(),
+  sourceField: varchar("source_field").notNull(),
+  targetField: varchar("target_field").notNull(),
+  mappingType: varchar("mapping_type").notNull(), // direct, transform, conditional
+  transformRule: text("transform_rule"), // JSON rule for complex mappings
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// EHR Relations
+export const ehrConnectionsRelations = relations(ehrConnections, ({ one, many }) => ({
+  user: one(users, { fields: [ehrConnections.userId], references: [users.id] }),
+  syncLogs: many(ehrSyncLogs),
+  fhirResources: many(fhirResources),
+}));
+
+export const ehrSyncLogsRelations = relations(ehrSyncLogs, ({ one }) => ({
+  connection: one(ehrConnections, { fields: [ehrSyncLogs.connectionId], references: [ehrConnections.id] }),
+}));
+
+export const fhirResourcesRelations = relations(fhirResources, ({ one }) => ({
+  connection: one(ehrConnections, { fields: [fhirResources.connectionId], references: [ehrConnections.id] }),
+  user: one(users, { fields: [fhirResources.userId], references: [users.id] }),
+  medicalRecord: one(medicalRecords, { fields: [fhirResources.mappedRecordId], references: [medicalRecords.id] }),
+}));
+
+// EHR Zod schemas
+export const insertEhrConnectionSchema = createInsertSchema(ehrConnections).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertEhrSyncLogSchema = createInsertSchema(ehrSyncLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertFhirResourceSchema = createInsertSchema(fhirResources).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertEhrMappingSchema = createInsertSchema(ehrMappings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// EHR Types
+export type EhrConnection = typeof ehrConnections.$inferSelect;
+export type InsertEhrConnection = z.infer<typeof insertEhrConnectionSchema>;
+export type EhrSyncLog = typeof ehrSyncLogs.$inferSelect;
+export type InsertEhrSyncLog = z.infer<typeof insertEhrSyncLogSchema>;
+export type FhirResource = typeof fhirResources.$inferSelect;
+export type InsertFhirResource = z.infer<typeof insertFhirResourceSchema>;
+export type EhrMapping = typeof ehrMappings.$inferSelect;
+export type InsertEhrMapping = z.infer<typeof insertEhrMappingSchema>;

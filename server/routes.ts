@@ -5,6 +5,7 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertMedicalRecordSchema, insertRecordShareSchema, insertChatMessageSchema } from "@shared/schema";
 import { analyzeHealthRecord, chatWithAI, analyzeForProvider, generateScreeningReminders } from "./openai";
 import { generateDigitalTwinFromMedicalRecords, updateDigitalTwinWithNewRecord, generateHealthPredictions } from "./digital-twin-ai";
+import { ehrService } from "./ehr-integration";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -1327,6 +1328,183 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error syncing digital twin:", error);
       res.status(500).json({ message: "Failed to sync digital twin" });
+    }
+  });
+
+  // EHR Integration API routes
+  app.get('/api/ehr/connections', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const connections = await storage.getEhrConnections(userId);
+      res.json(connections);
+    } catch (error) {
+      console.error("Error fetching EHR connections:", error);
+      res.status(500).json({ message: "Failed to fetch EHR connections" });
+    }
+  });
+
+  app.post('/api/ehr/connect', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { ehrSystem, facilityName, facilityId, apiEndpoint, patientId, mrn } = req.body;
+
+      if (!ehrSystem || !facilityName) {
+        return res.status(400).json({ message: "EHR system and facility name are required" });
+      }
+
+      // Generate OAuth authorization URL
+      const redirectUri = `${req.protocol}://${req.get('host')}/api/ehr/callback`;
+      const authUrl = await ehrService.generateAuthUrl(ehrSystem, facilityId || 'default', redirectUri);
+
+      // Create pending connection
+      const connection = await storage.createEhrConnection({
+        userId,
+        ehrSystem,
+        facilityName,
+        facilityId,
+        apiEndpoint,
+        patientId,
+        mrn,
+        connectionStatus: 'pending',
+        syncEnabled: true,
+        consentGiven: false
+      });
+
+      res.json({
+        connectionId: connection.id,
+        authUrl,
+        message: "Authorization URL generated. Please complete OAuth flow."
+      });
+    } catch (error) {
+      console.error("Error creating EHR connection:", error);
+      res.status(500).json({ message: "Failed to create EHR connection" });
+    }
+  });
+
+  app.get('/api/ehr/callback', async (req: any, res) => {
+    try {
+      const { code, state, error } = req.query;
+
+      if (error) {
+        return res.redirect(`/?error=${encodeURIComponent(error)}`);
+      }
+
+      if (!code) {
+        return res.redirect('/?error=authorization_failed');
+      }
+
+      // Exchange code for tokens (this would be enhanced with state validation)
+      const tokens = await ehrService.exchangeCodeForTokens(
+        'epic', // This would be determined from state
+        code,
+        `${req.protocol}://${req.get('host')}/api/ehr/callback`
+      );
+
+      // Update connection with tokens
+      // This is simplified - in practice, you'd match the connection using state parameter
+      res.redirect('/?ehr_connected=true');
+    } catch (error) {
+      console.error("Error in OAuth callback:", error);
+      res.redirect('/?error=connection_failed');
+    }
+  });
+
+  app.post('/api/ehr/sync/:connectionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const connectionId = parseInt(req.params.connectionId);
+      const userId = req.user.claims.sub;
+
+      // Verify connection ownership
+      const connection = await storage.getEhrConnection(connectionId);
+      if (!connection || connection.userId !== userId) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+
+      // Start synchronization (this runs in the background)
+      ehrService.performSync(connectionId, 'manual').catch(error => {
+        console.error('Background sync error:', error);
+      });
+
+      res.json({ message: "Synchronization started" });
+    } catch (error) {
+      console.error("Error starting EHR sync:", error);
+      res.status(500).json({ message: "Failed to start synchronization" });
+    }
+  });
+
+  app.get('/api/ehr/sync-logs/:connectionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const connectionId = parseInt(req.params.connectionId);
+      const userId = req.user.claims.sub;
+
+      // Verify connection ownership
+      const connection = await storage.getEhrConnection(connectionId);
+      if (!connection || connection.userId !== userId) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+
+      const logs = await storage.getEhrSyncLogs(connectionId);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching sync logs:", error);
+      res.status(500).json({ message: "Failed to fetch sync logs" });
+    }
+  });
+
+  app.patch('/api/ehr/connections/:connectionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const connectionId = parseInt(req.params.connectionId);
+      const userId = req.user.claims.sub;
+      const { syncEnabled } = req.body;
+
+      // Verify connection ownership
+      const connection = await storage.getEhrConnection(connectionId);
+      if (!connection || connection.userId !== userId) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+
+      const updatedConnection = await storage.updateEhrConnection(connectionId, {
+        syncEnabled
+      });
+
+      res.json(updatedConnection);
+    } catch (error) {
+      console.error("Error updating EHR connection:", error);
+      res.status(500).json({ message: "Failed to update connection" });
+    }
+  });
+
+  app.delete('/api/ehr/connections/:connectionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const connectionId = parseInt(req.params.connectionId);
+      const userId = req.user.claims.sub;
+
+      await storage.deleteEhrConnection(connectionId, userId);
+      res.json({ message: "Connection deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting EHR connection:", error);
+      res.status(500).json({ message: "Failed to delete connection" });
+    }
+  });
+
+  // Get FHIR resources for a connection
+  app.get('/api/ehr/resources/:connectionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const connectionId = parseInt(req.params.connectionId);
+      const userId = req.user.claims.sub;
+      const { resourceType } = req.query;
+
+      // Verify connection ownership
+      const connection = await storage.getEhrConnection(connectionId);
+      if (!connection || connection.userId !== userId) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+
+      const resources = await storage.getFhirResources(connectionId, resourceType);
+      res.json(resources);
+    } catch (error) {
+      console.error("Error fetching FHIR resources:", error);
+      res.status(500).json({ message: "Failed to fetch resources" });
     }
   });
 

@@ -14,6 +14,10 @@ import {
   healthMetrics,
   healthPredictions,
   twinInsights,
+  ehrConnections,
+  ehrSyncLogs,
+  fhirResources,
+  ehrMappings,
   type User,
   type UpsertUser,
   type MedicalRecord,
@@ -44,6 +48,14 @@ import {
   type InsertHealthPrediction,
   type TwinInsight,
   type InsertTwinInsight,
+  type EhrConnection,
+  type InsertEhrConnection,
+  type EhrSyncLog,
+  type InsertEhrSyncLog,
+  type FhirResource,
+  type InsertFhirResource,
+  type EhrMapping,
+  type InsertEhrMapping,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, gte, or } from "drizzle-orm";
@@ -142,6 +154,31 @@ export interface IStorage {
   // Digital twin sync and generation
   syncDigitalTwin(userId: string): Promise<{ twinId: string; updated: boolean }>;
   generateDigitalTwinFromRecords(userId: string): Promise<DigitalTwin>;
+
+  // EHR Integration operations
+  createEhrConnection(connection: InsertEhrConnection): Promise<EhrConnection>;
+  getEhrConnections(userId: string): Promise<EhrConnection[]>;
+  getEhrConnection(id: number): Promise<EhrConnection | undefined>;
+  updateEhrConnection(id: number, updates: Partial<EhrConnection>): Promise<EhrConnection>;
+  deleteEhrConnection(id: number, userId: string): Promise<void>;
+
+  // EHR Sync Log operations
+  createEhrSyncLog(log: InsertEhrSyncLog): Promise<EhrSyncLog>;
+  getEhrSyncLogs(connectionId: number, limit?: number): Promise<EhrSyncLog[]>;
+  updateEhrSyncLog(logId: number, updates: Partial<EhrSyncLog>): Promise<EhrSyncLog>;
+
+  // FHIR Resource operations
+  createFhirResource(resource: InsertFhirResource): Promise<FhirResource>;
+  upsertFhirResource(resource: InsertFhirResource): Promise<FhirResource>;
+  getFhirResources(connectionId: number, resourceType?: string): Promise<FhirResource[]>;
+  getFhirResourceByResourceId(connectionId: number, resourceType: string, resourceId: string): Promise<FhirResource | undefined>;
+  updateFhirResource(id: number, updates: Partial<FhirResource>): Promise<FhirResource>;
+  deleteFhirResource(id: number): Promise<void>;
+
+  // EHR Mapping operations
+  createEhrMapping(mapping: InsertEhrMapping): Promise<EhrMapping>;
+  getEhrMappings(ehrSystem: string): Promise<EhrMapping[]>;
+  updateEhrMapping(id: number, updates: Partial<EhrMapping>): Promise<EhrMapping>;
 
   // Pharmacy connection operations
   createPharmacyConnection(connection: InsertPharmacyConnection): Promise<PharmacyConnection>;
@@ -727,6 +764,178 @@ export class DatabaseStorage implements IStorage {
     });
 
     return twin;
+  }
+
+  // EHR Integration operations
+  async createEhrConnection(connection: InsertEhrConnection): Promise<EhrConnection> {
+    const [ehrConnection] = await db
+      .insert(ehrConnections)
+      .values(connection)
+      .returning();
+    return ehrConnection;
+  }
+
+  async getEhrConnections(userId: string): Promise<EhrConnection[]> {
+    return await db
+      .select()
+      .from(ehrConnections)
+      .where(eq(ehrConnections.userId, userId))
+      .orderBy(desc(ehrConnections.createdAt));
+  }
+
+  async getEhrConnection(id: number): Promise<EhrConnection | undefined> {
+    const [connection] = await db
+      .select()
+      .from(ehrConnections)
+      .where(eq(ehrConnections.id, id));
+    return connection;
+  }
+
+  async updateEhrConnection(id: number, updates: Partial<EhrConnection>): Promise<EhrConnection> {
+    const [connection] = await db
+      .update(ehrConnections)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(ehrConnections.id, id))
+      .returning();
+    return connection;
+  }
+
+  async deleteEhrConnection(id: number, userId: string): Promise<void> {
+    await db
+      .delete(ehrConnections)
+      .where(and(
+        eq(ehrConnections.id, id),
+        eq(ehrConnections.userId, userId)
+      ));
+  }
+
+  // EHR Sync Log operations
+  async createEhrSyncLog(log: InsertEhrSyncLog): Promise<EhrSyncLog> {
+    const [syncLog] = await db
+      .insert(ehrSyncLogs)
+      .values(log)
+      .returning();
+    return syncLog;
+  }
+
+  async getEhrSyncLogs(connectionId: number, limit: number = 50): Promise<EhrSyncLog[]> {
+    return await db
+      .select()
+      .from(ehrSyncLogs)
+      .where(eq(ehrSyncLogs.connectionId, connectionId))
+      .orderBy(desc(ehrSyncLogs.createdAt))
+      .limit(limit);
+  }
+
+  async updateEhrSyncLog(logId: number, updates: Partial<EhrSyncLog>): Promise<EhrSyncLog> {
+    const [log] = await db
+      .update(ehrSyncLogs)
+      .set(updates)
+      .where(eq(ehrSyncLogs.id, logId))
+      .returning();
+    return log;
+  }
+
+  // FHIR Resource operations
+  async createFhirResource(resource: InsertFhirResource): Promise<FhirResource> {
+    const [fhirResource] = await db
+      .insert(fhirResources)
+      .values(resource)
+      .returning();
+    return fhirResource;
+  }
+
+  async upsertFhirResource(resource: InsertFhirResource): Promise<FhirResource> {
+    const existing = await this.getFhirResourceByResourceId(
+      resource.connectionId,
+      resource.resourceType,
+      resource.resourceId
+    );
+
+    if (existing) {
+      return await this.updateFhirResource(existing.id, {
+        versionId: resource.versionId,
+        lastUpdated: resource.lastUpdated,
+        resourceData: resource.resourceData,
+        processingStatus: resource.processingStatus || 'pending',
+        updatedAt: new Date()
+      });
+    } else {
+      return await this.createFhirResource(resource);
+    }
+  }
+
+  async getFhirResources(connectionId: number, resourceType?: string): Promise<FhirResource[]> {
+    const query = db
+      .select()
+      .from(fhirResources)
+      .where(eq(fhirResources.connectionId, connectionId));
+
+    if (resourceType) {
+      query.where(eq(fhirResources.resourceType, resourceType));
+    }
+
+    return await query.orderBy(desc(fhirResources.lastUpdated));
+  }
+
+  async getFhirResourceByResourceId(
+    connectionId: number,
+    resourceType: string,
+    resourceId: string
+  ): Promise<FhirResource | undefined> {
+    const [resource] = await db
+      .select()
+      .from(fhirResources)
+      .where(and(
+        eq(fhirResources.connectionId, connectionId),
+        eq(fhirResources.resourceType, resourceType),
+        eq(fhirResources.resourceId, resourceId)
+      ));
+    return resource;
+  }
+
+  async updateFhirResource(id: number, updates: Partial<FhirResource>): Promise<FhirResource> {
+    const [resource] = await db
+      .update(fhirResources)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(fhirResources.id, id))
+      .returning();
+    return resource;
+  }
+
+  async deleteFhirResource(id: number): Promise<void> {
+    await db
+      .delete(fhirResources)
+      .where(eq(fhirResources.id, id));
+  }
+
+  // EHR Mapping operations
+  async createEhrMapping(mapping: InsertEhrMapping): Promise<EhrMapping> {
+    const [ehrMapping] = await db
+      .insert(ehrMappings)
+      .values(mapping)
+      .returning();
+    return ehrMapping;
+  }
+
+  async getEhrMappings(ehrSystem: string): Promise<EhrMapping[]> {
+    return await db
+      .select()
+      .from(ehrMappings)
+      .where(and(
+        eq(ehrMappings.ehrSystem, ehrSystem),
+        eq(ehrMappings.isActive, true)
+      ))
+      .orderBy(ehrMappings.sourceField);
+  }
+
+  async updateEhrMapping(id: number, updates: Partial<EhrMapping>): Promise<EhrMapping> {
+    const [mapping] = await db
+      .update(ehrMappings)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(ehrMappings.id, id))
+      .returning();
+    return mapping;
   }
 }
 
