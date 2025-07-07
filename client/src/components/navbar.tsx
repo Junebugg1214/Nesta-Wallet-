@@ -86,6 +86,17 @@ export default function Navbar() {
                 Discharge
               </a>
             </Link>
+            <Link href="/digital-twin">
+              <a 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+                  isActive("/digital-twin") 
+                    ? "text-medical-blue border-medical-blue" 
+                    : "text-gray-500 hover:text-gray-700 border-transparent"
+                }`}
+              >
+                Digital Twin
+              </a>
+            </Link>
             <Link href="/provider">
               <a 
                 className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${

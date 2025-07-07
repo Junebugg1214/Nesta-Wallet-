@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertMedicalRecordSchema, insertRecordShareSchema, insertChatMessageSchema } from "@shared/schema";
 import { analyzeHealthRecord, chatWithAI, analyzeForProvider, generateScreeningReminders } from "./openai";
+import { generateDigitalTwinFromMedicalRecords, updateDigitalTwinWithNewRecord, generateHealthPredictions } from "./digital-twin-ai";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -1170,6 +1171,162 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching audit logs:", error);
       res.status(500).json({ message: "Failed to fetch audit logs" });
+    }
+  });
+
+  // Digital Twin API routes
+  app.get('/api/digital-twin', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Get or create digital twin
+      let twin = await storage.getDigitalTwin(userId);
+      
+      if (!twin) {
+        // Generate digital twin from existing records
+        const records = await storage.getMedicalRecords(userId);
+        const analysis = await generateDigitalTwinFromMedicalRecords(userId, records);
+        
+        // Create the twin
+        twin = await storage.createDigitalTwin({
+          userId,
+          twinId: `twin_${userId}_${Date.now()}`,
+          healthScore: analysis.healthScore,
+          modelVersion: "1.0",
+          lastSync: new Date(),
+          isActive: true,
+        });
+
+        // Store metrics
+        for (const metric of analysis.metrics) {
+          await storage.createHealthMetric({
+            twinId: twin.id,
+            ...metric,
+            recordedAt: new Date(),
+          });
+        }
+
+        // Store predictions
+        for (const prediction of analysis.predictions) {
+          await storage.createHealthPrediction({
+            twinId: twin.id,
+            ...prediction,
+            factors: JSON.stringify(prediction.factors),
+            recommendations: JSON.stringify(prediction.recommendations),
+          });
+        }
+
+        // Store insights
+        for (const insight of analysis.insights) {
+          await storage.createTwinInsight({
+            twinId: twin.id,
+            ...insight,
+          });
+        }
+      }
+
+      // Get all twin data
+      const metrics = await storage.getHealthMetrics(twin.id);
+      const predictions = await storage.getHealthPredictions(twin.id);
+      const insights = await storage.getTwinInsights(twin.id);
+
+      // Format response
+      const response = {
+        id: twin.twinId,
+        lastSync: twin.lastSync,
+        healthScore: twin.healthScore,
+        metrics: metrics.map(m => ({
+          id: m.metricType,
+          name: m.name,
+          value: m.value,
+          unit: m.unit,
+          range: { min: m.rangeMin, max: m.rangeMax },
+          trend: m.trend,
+          lastUpdated: m.recordedAt?.toISOString() || new Date().toISOString(),
+        })),
+        predictions: predictions.map(p => ({
+          condition: p.condition,
+          riskLevel: p.riskLevel,
+          probability: p.probability,
+          timeframe: p.timeframe,
+          factors: Array.isArray(p.factors) ? p.factors : JSON.parse(p.factors as string || '[]'),
+          recommendations: Array.isArray(p.recommendations) ? p.recommendations : JSON.parse(p.recommendations as string || '[]'),
+        })),
+        insights: insights.filter(i => i.type === 'insight').map(i => i.content),
+        recommendations: insights.filter(i => i.type === 'recommendation').map(i => i.content),
+      };
+
+      res.json(response);
+    } catch (error) {
+      console.error("Error fetching digital twin:", error);
+      res.status(500).json({ message: "Failed to fetch digital twin" });
+    }
+  });
+
+  app.post('/api/digital-twin/sync', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Get latest medical records
+      const records = await storage.getMedicalRecords(userId);
+      
+      // Regenerate twin analysis
+      const analysis = await generateDigitalTwinFromMedicalRecords(userId, records);
+      
+      // Update or create twin
+      let twin = await storage.getDigitalTwin(userId);
+      
+      if (twin) {
+        // Update existing twin
+        twin = await storage.updateDigitalTwin(twin.id, {
+          healthScore: analysis.healthScore,
+          lastSync: new Date(),
+        });
+
+        // Clear old data and add new
+        const oldInsights = await storage.getTwinInsights(twin.id);
+        for (const insight of oldInsights) {
+          await storage.deleteTwinInsight(insight.id);
+        }
+      } else {
+        // Create new twin
+        twin = await storage.createDigitalTwin({
+          userId,
+          twinId: `twin_${userId}_${Date.now()}`,
+          healthScore: analysis.healthScore,
+          modelVersion: "1.0",
+          lastSync: new Date(),
+          isActive: true,
+        });
+      }
+
+      // Add updated insights
+      for (const insight of analysis.insights) {
+        await storage.createTwinInsight({
+          twinId: twin.id,
+          ...insight,
+        });
+      }
+
+      // Generate fresh predictions
+      const predictions = await generateHealthPredictions(userId, records);
+      for (const prediction of predictions) {
+        await storage.createHealthPrediction({
+          twinId: twin.id,
+          ...prediction,
+          factors: JSON.stringify(prediction.factors),
+          recommendations: JSON.stringify(prediction.recommendations),
+        });
+      }
+
+      res.json({ 
+        message: "Digital twin synchronized successfully",
+        twinId: twin.twinId,
+        healthScore: twin.healthScore 
+      });
+    } catch (error) {
+      console.error("Error syncing digital twin:", error);
+      res.status(500).json({ message: "Failed to sync digital twin" });
     }
   });
 

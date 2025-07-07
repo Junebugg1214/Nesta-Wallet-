@@ -9,6 +9,7 @@ import Dashboard from "@/pages/dashboard";
 import Records from "@/pages/records";
 import Medications from "@/pages/medications";
 import Discharge from "@/pages/discharge";
+import DigitalTwin from "@/pages/digital-twin";
 import ProviderPortal from "@/pages/provider-portal";
 import NotFound from "@/pages/not-found";
 
@@ -26,6 +27,7 @@ function Router() {
           <Route path="/records/:id" component={Records} />
           <Route path="/medications" component={Medications} />
           <Route path="/discharge" component={Discharge} />
+          <Route path="/digital-twin" component={DigitalTwin} />
           <Route path="/provider" component={ProviderPortal} />
         </>
       )}

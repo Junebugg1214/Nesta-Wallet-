@@ -402,3 +402,112 @@ export type DischargeRecord = typeof dischargeRecords.$inferSelect;
 export type InsertDischargeRecord = z.infer<typeof insertDischargeRecordSchema>;
 export type DischargeRequestToken = typeof dischargeRequestTokens.$inferSelect;
 export type InsertDischargeRequestToken = z.infer<typeof insertDischargeRequestTokenSchema>;
+
+// Digital Twin tables
+export const digitalTwins = pgTable("digital_twins", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  twinId: varchar("twin_id").notNull().unique(), // UUID for the digital twin
+  healthScore: integer("health_score").notNull().default(0),
+  modelVersion: varchar("model_version").notNull().default("1.0"),
+  lastSync: timestamp("last_sync").defaultNow(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const healthMetrics = pgTable("health_metrics", {
+  id: serial("id").primaryKey(),
+  twinId: integer("twin_id").notNull().references(() => digitalTwins.id, { onDelete: "cascade" }),
+  metricType: varchar("metric_type").notNull(), // blood_pressure, heart_rate, bmi, etc.
+  name: varchar("name").notNull(),
+  value: integer("value").notNull(),
+  unit: varchar("unit").notNull(),
+  rangeMin: integer("range_min").notNull(),
+  rangeMax: integer("range_max").notNull(),
+  trend: varchar("trend").notNull().default("stable"), // improving, stable, declining
+  source: varchar("source"), // which record/test this came from
+  recordedAt: timestamp("recorded_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const healthPredictions = pgTable("health_predictions", {
+  id: serial("id").primaryKey(),
+  twinId: integer("twin_id").notNull().references(() => digitalTwins.id, { onDelete: "cascade" }),
+  condition: varchar("condition").notNull(),
+  riskLevel: varchar("risk_level").notNull(), // low, medium, high
+  probability: integer("probability").notNull(), // percentage 0-100
+  timeframe: varchar("timeframe").notNull(), // "next 6 months", "within 2 years"
+  factors: jsonb("factors").notNull().default('[]'), // array of risk factors
+  recommendations: jsonb("recommendations").notNull().default('[]'), // array of recommendations
+  confidence: integer("confidence").notNull().default(80), // AI confidence level
+  modelUsed: varchar("model_used").notNull().default("gpt-4o"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const twinInsights = pgTable("twin_insights", {
+  id: serial("id").primaryKey(),
+  twinId: integer("twin_id").notNull().references(() => digitalTwins.id, { onDelete: "cascade" }),
+  type: varchar("type").notNull(), // insight, recommendation, alert
+  title: varchar("title").notNull(),
+  content: text("content").notNull(),
+  priority: varchar("priority").notNull().default("medium"), // low, medium, high
+  category: varchar("category").notNull(), // lifestyle, medication, screening, etc.
+  isActionable: boolean("is_actionable").notNull().default(false),
+  sourceData: jsonb("source_data"), // what data this insight is based on
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Relations for digital twin tables
+export const digitalTwinsRelations = relations(digitalTwins, ({ one, many }) => ({
+  user: one(users, { fields: [digitalTwins.userId], references: [users.id] }),
+  metrics: many(healthMetrics),
+  predictions: many(healthPredictions),
+  insights: many(twinInsights),
+}));
+
+export const healthMetricsRelations = relations(healthMetrics, ({ one }) => ({
+  digitalTwin: one(digitalTwins, { fields: [healthMetrics.twinId], references: [digitalTwins.id] }),
+}));
+
+export const healthPredictionsRelations = relations(healthPredictions, ({ one }) => ({
+  digitalTwin: one(digitalTwins, { fields: [healthPredictions.twinId], references: [digitalTwins.id] }),
+}));
+
+export const twinInsightsRelations = relations(twinInsights, ({ one }) => ({
+  digitalTwin: one(digitalTwins, { fields: [twinInsights.twinId], references: [digitalTwins.id] }),
+}));
+
+// Digital Twin Zod schemas
+export const insertDigitalTwinSchema = createInsertSchema(digitalTwins).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertHealthMetricSchema = createInsertSchema(healthMetrics).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertHealthPredictionSchema = createInsertSchema(healthPredictions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTwinInsightSchema = createInsertSchema(twinInsights).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Digital Twin Types
+export type DigitalTwin = typeof digitalTwins.$inferSelect;
+export type InsertDigitalTwin = z.infer<typeof insertDigitalTwinSchema>;
+export type HealthMetric = typeof healthMetrics.$inferSelect;
+export type InsertHealthMetric = z.infer<typeof insertHealthMetricSchema>;
+export type HealthPrediction = typeof healthPredictions.$inferSelect;
+export type InsertHealthPrediction = z.infer<typeof insertHealthPredictionSchema>;
+export type TwinInsight = typeof twinInsights.$inferSelect;
+export type InsertTwinInsight = z.infer<typeof insertTwinInsightSchema>;

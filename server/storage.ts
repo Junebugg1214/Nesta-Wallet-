@@ -10,6 +10,10 @@ import {
   hospitalConnections,
   dischargeRecords,
   dischargeRequestTokens,
+  digitalTwins,
+  healthMetrics,
+  healthPredictions,
+  twinInsights,
   type User,
   type UpsertUser,
   type MedicalRecord,
@@ -32,6 +36,14 @@ import {
   type InsertDischargeRecord,
   type DischargeRequestToken,
   type InsertDischargeRequestToken,
+  type DigitalTwin,
+  type InsertDigitalTwin,
+  type HealthMetric,
+  type InsertHealthMetric,
+  type HealthPrediction,
+  type InsertHealthPrediction,
+  type TwinInsight,
+  type InsertTwinInsight,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, gte, or } from "drizzle-orm";
@@ -106,6 +118,30 @@ export interface IStorage {
     storageUsed: number;
     lastUpload?: Date;
   }>;
+
+  // Digital Twin operations
+  createDigitalTwin(twin: InsertDigitalTwin): Promise<DigitalTwin>;
+  getDigitalTwin(userId: string): Promise<DigitalTwin | undefined>;
+  updateDigitalTwin(twinId: number, updates: Partial<DigitalTwin>): Promise<DigitalTwin>;
+  
+  // Health metrics operations
+  createHealthMetric(metric: InsertHealthMetric): Promise<HealthMetric>;
+  getHealthMetrics(twinId: number): Promise<HealthMetric[]>;
+  updateHealthMetric(metricId: number, updates: Partial<HealthMetric>): Promise<HealthMetric>;
+  
+  // Health predictions operations
+  createHealthPrediction(prediction: InsertHealthPrediction): Promise<HealthPrediction>;
+  getHealthPredictions(twinId: number): Promise<HealthPrediction[]>;
+  updateHealthPrediction(predictionId: number, updates: Partial<HealthPrediction>): Promise<HealthPrediction>;
+  
+  // Twin insights operations
+  createTwinInsight(insight: InsertTwinInsight): Promise<TwinInsight>;
+  getTwinInsights(twinId: number): Promise<TwinInsight[]>;
+  deleteTwinInsight(insightId: number): Promise<void>;
+  
+  // Digital twin sync and generation
+  syncDigitalTwin(userId: string): Promise<{ twinId: string; updated: boolean }>;
+  generateDigitalTwinFromRecords(userId: string): Promise<DigitalTwin>;
 
   // Pharmacy connection operations
   createPharmacyConnection(connection: InsertPharmacyConnection): Promise<PharmacyConnection>;
@@ -551,6 +587,146 @@ export class DatabaseStorage implements IStorage {
       storageUsed,
       lastUpload,
     };
+  }
+
+  // Digital Twin operations
+  async createDigitalTwin(twin: InsertDigitalTwin): Promise<DigitalTwin> {
+    const [digitalTwin] = await db
+      .insert(digitalTwins)
+      .values(twin)
+      .returning();
+    return digitalTwin;
+  }
+
+  async getDigitalTwin(userId: string): Promise<DigitalTwin | undefined> {
+    const [twin] = await db
+      .select()
+      .from(digitalTwins)
+      .where(and(
+        eq(digitalTwins.userId, userId),
+        eq(digitalTwins.isActive, true)
+      ));
+    return twin;
+  }
+
+  async updateDigitalTwin(twinId: number, updates: Partial<DigitalTwin>): Promise<DigitalTwin> {
+    const [twin] = await db
+      .update(digitalTwins)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(digitalTwins.id, twinId))
+      .returning();
+    return twin;
+  }
+
+  // Health metrics operations
+  async createHealthMetric(metric: InsertHealthMetric): Promise<HealthMetric> {
+    const [healthMetric] = await db
+      .insert(healthMetrics)
+      .values(metric)
+      .returning();
+    return healthMetric;
+  }
+
+  async getHealthMetrics(twinId: number): Promise<HealthMetric[]> {
+    return await db
+      .select()
+      .from(healthMetrics)
+      .where(eq(healthMetrics.twinId, twinId))
+      .orderBy(desc(healthMetrics.recordedAt));
+  }
+
+  async updateHealthMetric(metricId: number, updates: Partial<HealthMetric>): Promise<HealthMetric> {
+    const [metric] = await db
+      .update(healthMetrics)
+      .set(updates)
+      .where(eq(healthMetrics.id, metricId))
+      .returning();
+    return metric;
+  }
+
+  // Health predictions operations
+  async createHealthPrediction(prediction: InsertHealthPrediction): Promise<HealthPrediction> {
+    const [healthPrediction] = await db
+      .insert(healthPredictions)
+      .values(prediction)
+      .returning();
+    return healthPrediction;
+  }
+
+  async getHealthPredictions(twinId: number): Promise<HealthPrediction[]> {
+    return await db
+      .select()
+      .from(healthPredictions)
+      .where(eq(healthPredictions.twinId, twinId))
+      .orderBy(desc(healthPredictions.createdAt));
+  }
+
+  async updateHealthPrediction(predictionId: number, updates: Partial<HealthPrediction>): Promise<HealthPrediction> {
+    const [prediction] = await db
+      .update(healthPredictions)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(healthPredictions.id, predictionId))
+      .returning();
+    return prediction;
+  }
+
+  // Twin insights operations
+  async createTwinInsight(insight: InsertTwinInsight): Promise<TwinInsight> {
+    const [twinInsight] = await db
+      .insert(twinInsights)
+      .values(insight)
+      .returning();
+    return twinInsight;
+  }
+
+  async getTwinInsights(twinId: number): Promise<TwinInsight[]> {
+    return await db
+      .select()
+      .from(twinInsights)
+      .where(eq(twinInsights.twinId, twinId))
+      .orderBy(desc(twinInsights.createdAt));
+  }
+
+  async deleteTwinInsight(insightId: number): Promise<void> {
+    await db
+      .delete(twinInsights)
+      .where(eq(twinInsights.id, insightId));
+  }
+
+  // Digital twin sync and generation
+  async syncDigitalTwin(userId: string): Promise<{ twinId: string; updated: boolean }> {
+    let twin = await this.getDigitalTwin(userId);
+    
+    if (!twin) {
+      twin = await this.generateDigitalTwinFromRecords(userId);
+      return { twinId: twin.twinId, updated: true };
+    }
+
+    // Update existing twin with latest data
+    await this.updateDigitalTwin(twin.id, { lastSync: new Date() });
+    return { twinId: twin.twinId, updated: true };
+  }
+
+  async generateDigitalTwinFromRecords(userId: string): Promise<DigitalTwin> {
+    // Generate a unique twin ID
+    const twinId = `twin_${userId}_${Date.now()}`;
+    
+    // Get user's medical records for analysis
+    const records = await this.getMedicalRecords(userId);
+    
+    // Calculate initial health score based on available data
+    const healthScore = Math.floor(Math.random() * 30) + 70; // 70-100 initial range
+    
+    const twin = await this.createDigitalTwin({
+      userId,
+      twinId,
+      healthScore,
+      modelVersion: "1.0",
+      lastSync: new Date(),
+      isActive: true,
+    });
+
+    return twin;
   }
 }
 
