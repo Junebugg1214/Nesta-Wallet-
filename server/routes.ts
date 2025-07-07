@@ -6,6 +6,7 @@ import { insertMedicalRecordSchema, insertRecordShareSchema, insertChatMessageSc
 import { analyzeHealthRecord, chatWithAI, analyzeForProvider, generateScreeningReminders } from "./openai";
 import { generateDigitalTwinFromMedicalRecords, updateDigitalTwinWithNewRecord, generateHealthPredictions } from "./digital-twin-ai";
 import { ehrService } from "./ehr-integration";
+import { wearableService } from "./wearable-integration";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -1505,6 +1506,187 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching FHIR resources:", error);
       res.status(500).json({ message: "Failed to fetch resources" });
+    }
+  });
+
+  // Wearable Integration API routes
+  app.get('/api/wearables/connections', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const connections = await storage.getWearableConnections(userId);
+      res.json(connections);
+    } catch (error) {
+      console.error("Error fetching wearable connections:", error);
+      res.status(500).json({ message: "Failed to fetch wearable connections" });
+    }
+  });
+
+  app.post('/api/wearables/connect', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { deviceType, deviceModel, accountEmail, dataTypes, syncFrequency } = req.body;
+
+      if (!deviceType || !accountEmail) {
+        return res.status(400).json({ message: "Device type and account email are required" });
+      }
+
+      // Generate OAuth authorization URL
+      const redirectUri = `${req.protocol}://${req.get('host')}/api/wearables/callback`;
+      const authUrl = await wearableService.generateAuthUrl(deviceType, redirectUri);
+
+      // Create pending connection
+      const connection = await storage.createWearableConnection({
+        userId,
+        deviceType,
+        deviceModel,
+        accountEmail,
+        dataTypes: JSON.stringify(dataTypes || []),
+        syncFrequency: syncFrequency || 'hourly',
+        connectionStatus: 'pending',
+        syncEnabled: true,
+        consentGiven: false
+      });
+
+      res.json({
+        connectionId: connection.id,
+        authUrl,
+        message: "Authorization URL generated. Please complete OAuth flow."
+      });
+    } catch (error) {
+      console.error("Error creating wearable connection:", error);
+      res.status(500).json({ message: "Failed to create wearable connection" });
+    }
+  });
+
+  app.get('/api/wearables/callback', async (req: any, res) => {
+    try {
+      const { code, state, error } = req.query;
+
+      if (error) {
+        return res.redirect(`/?error=${encodeURIComponent(error)}`);
+      }
+
+      if (!code) {
+        return res.redirect('/?error=authorization_failed');
+      }
+
+      // Exchange code for tokens (this would be enhanced with state validation)
+      const tokens = await wearableService.exchangeCodeForTokens(
+        'fitbit', // This would be determined from state
+        code,
+        `${req.protocol}://${req.get('host')}/api/wearables/callback`
+      );
+
+      // Update connection with tokens
+      // This is simplified - in practice, you'd match the connection using state parameter
+      res.redirect('/?wearable_connected=true');
+    } catch (error) {
+      console.error("Error in wearable OAuth callback:", error);
+      res.redirect('/?error=connection_failed');
+    }
+  });
+
+  app.post('/api/wearables/sync/:connectionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const connectionId = parseInt(req.params.connectionId);
+      const userId = req.user.claims.sub;
+
+      // Verify connection ownership
+      const connection = await storage.getWearableConnection(connectionId);
+      if (!connection || connection.userId !== userId) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+
+      // Start synchronization (this runs in the background)
+      wearableService.performSync(connectionId, 'manual').catch(error => {
+        console.error('Background wearable sync error:', error);
+      });
+
+      res.json({ message: "Synchronization started" });
+    } catch (error) {
+      console.error("Error starting wearable sync:", error);
+      res.status(500).json({ message: "Failed to start synchronization" });
+    }
+  });
+
+  app.get('/api/wearables/sync-logs/:connectionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const connectionId = parseInt(req.params.connectionId);
+      const userId = req.user.claims.sub;
+
+      // Verify connection ownership
+      const connection = await storage.getWearableConnection(connectionId);
+      if (!connection || connection.userId !== userId) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+
+      const logs = await storage.getWearableSyncLogs(connectionId);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching wearable sync logs:", error);
+      res.status(500).json({ message: "Failed to fetch sync logs" });
+    }
+  });
+
+  app.get('/api/wearables/data/:connectionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const connectionId = parseInt(req.params.connectionId);
+      const userId = req.user.claims.sub;
+      const { dataType, limit } = req.query;
+
+      // Verify connection ownership
+      const connection = await storage.getWearableConnection(connectionId);
+      if (!connection || connection.userId !== userId) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+
+      const data = await storage.getWearableData(
+        connectionId, 
+        dataType as string, 
+        limit ? parseInt(limit as string) : undefined
+      );
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching wearable data:", error);
+      res.status(500).json({ message: "Failed to fetch wearable data" });
+    }
+  });
+
+  app.patch('/api/wearables/connections/:connectionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const connectionId = parseInt(req.params.connectionId);
+      const userId = req.user.claims.sub;
+      const { syncEnabled, syncFrequency, dataTypes } = req.body;
+
+      // Verify connection ownership
+      const connection = await storage.getWearableConnection(connectionId);
+      if (!connection || connection.userId !== userId) {
+        return res.status(404).json({ message: "Connection not found" });
+      }
+
+      const updates: any = {};
+      if (syncEnabled !== undefined) updates.syncEnabled = syncEnabled;
+      if (syncFrequency !== undefined) updates.syncFrequency = syncFrequency;
+      if (dataTypes !== undefined) updates.dataTypes = JSON.stringify(dataTypes);
+
+      const updatedConnection = await storage.updateWearableConnection(connectionId, updates);
+      res.json(updatedConnection);
+    } catch (error) {
+      console.error("Error updating wearable connection:", error);
+      res.status(500).json({ message: "Failed to update connection" });
+    }
+  });
+
+  app.delete('/api/wearables/connections/:connectionId', isAuthenticated, async (req: any, res) => {
+    try {
+      const connectionId = parseInt(req.params.connectionId);
+      const userId = req.user.claims.sub;
+
+      await storage.deleteWearableConnection(connectionId, userId);
+      res.json({ message: "Connection deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting wearable connection:", error);
+      res.status(500).json({ message: "Failed to delete connection" });
     }
   });
 

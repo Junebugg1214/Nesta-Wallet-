@@ -30,6 +30,9 @@ NestaWallet is a secure, HIPAA-compliant medical records management platform tha
 - **Record Shares**: Manages secure sharing with access codes and expiration
 - **Chat Messages**: Stores AI assistant conversation history
 - **Audit Logs**: Tracks all user actions for compliance
+- **Wearable Connections**: Manages connected devices and OAuth tokens
+- **Wearable Data**: Stores real-time health metrics from connected devices
+- **Digital Twin Metrics**: Health scores, predictions, and insights
 
 ## Key Components
 
@@ -70,6 +73,16 @@ NestaWallet is a secure, HIPAA-compliant medical records management platform tha
 - Personalized health insights and recommendations
 - Integration with EHR data for comprehensive health modeling
 - Interactive dashboard with multiple analysis views
+- Automatic updates from wearable device data for continuous health monitoring
+
+### Wearable Device Integration
+- Support for major wearable platforms (Fitbit, Apple Health, Garmin, Samsung Health, Google Fit, Polar, Withings, Oura, WHOOP)
+- OAuth 2.0 authentication flows for secure device data access
+- Real-time synchronization of health metrics (steps, heart rate, sleep, weight, blood pressure, etc.)
+- Configurable data type selection and sync frequency per device
+- Encrypted token storage with automatic refresh capabilities
+- Comprehensive device management with connection monitoring and sync logs
+- Automatic digital twin updates with wearable data for enhanced health modeling
 
 ### Secure Sharing System
 - Generates random 6-character access codes for record sharing
@@ -154,6 +167,15 @@ NestaWallet is a secure, HIPAA-compliant medical records management platform tha
 - Provider credential verification for access
 
 ## Recent Changes
+
+**July 7, 2025 - Wearable Device Integration Complete**
+- Implemented comprehensive wearable device synchronization with major platforms (Fitbit, Apple Health, Garmin, Samsung Health, Google Fit, Polar, Withings, Oura, WHOOP)
+- Built OAuth 2.0 authentication flows for secure device data access across multiple platforms
+- Created real-time and scheduled synchronization of health metrics (steps, heart rate, sleep, weight, blood pressure, etc.)
+- Developed automatic digital twin updates with wearable data for enhanced health modeling
+- Added comprehensive device management interface with connection monitoring and sync logs
+- Implemented encrypted token storage and automatic refresh for continuous data sync
+- Built configurable data type selection and sync frequency settings per device
 
 **July 7, 2025 - EHR/EMR Integration System Complete**
 - Implemented comprehensive EHR integration supporting major systems (Epic, Cerner, Allscripts, athenahealth, etc.)

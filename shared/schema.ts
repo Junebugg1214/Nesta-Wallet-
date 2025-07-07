@@ -8,6 +8,7 @@ import {
   serial,
   boolean,
   integer,
+  decimal,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -629,3 +630,125 @@ export type FhirResource = typeof fhirResources.$inferSelect;
 export type InsertFhirResource = z.infer<typeof insertFhirResourceSchema>;
 export type EhrMapping = typeof ehrMappings.$inferSelect;
 export type InsertEhrMapping = z.infer<typeof insertEhrMappingSchema>;
+
+// Wearable Device Integration tables
+export const wearableConnections = pgTable("wearable_connections", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  deviceType: varchar("device_type").notNull(), // fitbit, apple_health, garmin, samsung_health, etc.
+  deviceModel: varchar("device_model"), // Apple Watch Series 9, Fitbit Charge 5, etc.
+  deviceId: varchar("device_id"), // Unique device identifier
+  accountEmail: varchar("account_email"), // Associated account email
+  encryptedTokens: text("encrypted_tokens"), // Encrypted OAuth tokens
+  connectionStatus: varchar("connection_status").notNull().default("pending"), // pending, active, expired, error
+  lastSync: timestamp("last_sync"),
+  syncEnabled: boolean("sync_enabled").notNull().default(true),
+  dataTypes: jsonb("data_types").default('[]'), // Array of enabled data types
+  consentGiven: boolean("consent_given").notNull().default(false),
+  consentDate: timestamp("consent_date"),
+  syncFrequency: varchar("sync_frequency").notNull().default("hourly"), // realtime, hourly, daily
+  errorMessage: text("error_message"),
+  metadata: jsonb("metadata").default('{}'), // Device-specific settings
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const wearableSyncLogs = pgTable("wearable_sync_logs", {
+  id: serial("id").primaryKey(),
+  connectionId: integer("connection_id").notNull().references(() => wearableConnections.id, { onDelete: "cascade" }),
+  syncType: varchar("sync_type").notNull(), // full, incremental, realtime
+  dataType: varchar("data_type").notNull(), // steps, heart_rate, sleep, activities, etc.
+  status: varchar("status").notNull(), // success, error, partial
+  recordsProcessed: integer("records_processed").default(0),
+  recordsAdded: integer("records_added").default(0),
+  recordsUpdated: integer("records_updated").default(0),
+  dataRange: jsonb("data_range"), // { startDate, endDate }
+  errors: jsonb("errors").default('[]'),
+  startTime: timestamp("start_time").defaultNow(),
+  endTime: timestamp("end_time"),
+  duration: integer("duration"), // in milliseconds
+  metadata: jsonb("metadata").default('{}'),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const wearableData = pgTable("wearable_data", {
+  id: serial("id").primaryKey(),
+  connectionId: integer("connection_id").notNull().references(() => wearableConnections.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  dataType: varchar("data_type").notNull(), // steps, heart_rate, sleep, weight, etc.
+  dataSubtype: varchar("data_subtype"), // resting_hr, active_hr, deep_sleep, etc.
+  value: decimal("value"), // Numeric value
+  unit: varchar("unit"), // steps, bpm, kg, hours, etc.
+  valueText: text("value_text"), // For non-numeric data
+  sourceDevice: varchar("source_device"), // Device that captured the data
+  recordedAt: timestamp("recorded_at").notNull(), // When data was captured
+  receivedAt: timestamp("received_at").defaultNow(), // When we received it
+  metadata: jsonb("metadata").default('{}'), // Additional context
+  isProcessed: boolean("is_processed").notNull().default(false),
+  twinMetricId: integer("twin_metric_id").references(() => healthMetrics.id), // Link to digital twin
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const wearableDataTypes = pgTable("wearable_data_types", {
+  id: serial("id").primaryKey(),
+  deviceType: varchar("device_type").notNull(),
+  dataType: varchar("data_type").notNull(),
+  displayName: varchar("display_name").notNull(),
+  unit: varchar("unit"),
+  category: varchar("category").notNull(), // fitness, health, sleep, nutrition
+  isAvailable: boolean("is_available").notNull().default(true),
+  requiresPermission: boolean("requires_permission").notNull().default(true),
+  syncFrequency: varchar("sync_frequency").notNull().default("hourly"),
+  description: text("description"),
+  metadata: jsonb("metadata").default('{}'),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Wearable Relations
+export const wearableConnectionsRelations = relations(wearableConnections, ({ one, many }) => ({
+  user: one(users, { fields: [wearableConnections.userId], references: [users.id] }),
+  syncLogs: many(wearableSyncLogs),
+  data: many(wearableData),
+}));
+
+export const wearableSyncLogsRelations = relations(wearableSyncLogs, ({ one }) => ({
+  connection: one(wearableConnections, { fields: [wearableSyncLogs.connectionId], references: [wearableConnections.id] }),
+}));
+
+export const wearableDataRelations = relations(wearableData, ({ one }) => ({
+  connection: one(wearableConnections, { fields: [wearableData.connectionId], references: [wearableConnections.id] }),
+  user: one(users, { fields: [wearableData.userId], references: [users.id] }),
+  twinMetric: one(healthMetrics, { fields: [wearableData.twinMetricId], references: [healthMetrics.id] }),
+}));
+
+// Wearable Zod schemas
+export const insertWearableConnectionSchema = createInsertSchema(wearableConnections).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertWearableSyncLogSchema = createInsertSchema(wearableSyncLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWearableDataSchema = createInsertSchema(wearableData).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWearableDataTypeSchema = createInsertSchema(wearableDataTypes).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Wearable Types
+export type WearableConnection = typeof wearableConnections.$inferSelect;
+export type InsertWearableConnection = z.infer<typeof insertWearableConnectionSchema>;
+export type WearableSyncLog = typeof wearableSyncLogs.$inferSelect;
+export type InsertWearableSyncLog = z.infer<typeof insertWearableSyncLogSchema>;
+export type WearableData = typeof wearableData.$inferSelect;
+export type InsertWearableData = z.infer<typeof insertWearableDataSchema>;
+export type WearableDataType = typeof wearableDataTypes.$inferSelect;
+export type InsertWearableDataType = z.infer<typeof insertWearableDataTypeSchema>;

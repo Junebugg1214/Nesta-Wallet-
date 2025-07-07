@@ -18,6 +18,10 @@ import {
   ehrSyncLogs,
   fhirResources,
   ehrMappings,
+  wearableConnections,
+  wearableSyncLogs,
+  wearableData,
+  wearableDataTypes,
   type User,
   type UpsertUser,
   type MedicalRecord,
@@ -56,6 +60,14 @@ import {
   type InsertFhirResource,
   type EhrMapping,
   type InsertEhrMapping,
+  type WearableConnection,
+  type InsertWearableConnection,
+  type WearableSyncLog,
+  type InsertWearableSyncLog,
+  type WearableData,
+  type InsertWearableData,
+  type WearableDataType,
+  type InsertWearableDataType,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, gte, or } from "drizzle-orm";
@@ -179,6 +191,30 @@ export interface IStorage {
   createEhrMapping(mapping: InsertEhrMapping): Promise<EhrMapping>;
   getEhrMappings(ehrSystem: string): Promise<EhrMapping[]>;
   updateEhrMapping(id: number, updates: Partial<EhrMapping>): Promise<EhrMapping>;
+
+  // Wearable Integration operations
+  createWearableConnection(connection: InsertWearableConnection): Promise<WearableConnection>;
+  getWearableConnections(userId: string): Promise<WearableConnection[]>;
+  getWearableConnection(id: number): Promise<WearableConnection | undefined>;
+  updateWearableConnection(id: number, updates: Partial<WearableConnection>): Promise<WearableConnection>;
+  deleteWearableConnection(id: number, userId: string): Promise<void>;
+
+  // Wearable Sync Log operations
+  createWearableSyncLog(log: InsertWearableSyncLog): Promise<WearableSyncLog>;
+  getWearableSyncLogs(connectionId: number, limit?: number): Promise<WearableSyncLog[]>;
+  updateWearableSyncLog(logId: number, updates: Partial<WearableSyncLog>): Promise<WearableSyncLog>;
+
+  // Wearable Data operations
+  createWearableData(data: InsertWearableData): Promise<WearableData>;
+  getWearableData(connectionId: number, dataType?: string, limit?: number): Promise<WearableData[]>;
+  getWearableDataByTimestamp(connectionId: number, dataType: string, timestamp: Date): Promise<WearableData | undefined>;
+  updateWearableData(id: number, updates: Partial<WearableData>): Promise<WearableData>;
+  deleteWearableData(id: number): Promise<void>;
+
+  // Wearable Data Type operations
+  createWearableDataType(dataType: InsertWearableDataType): Promise<WearableDataType>;
+  getWearableDataTypes(deviceType: string): Promise<WearableDataType[]>;
+  updateWearableDataType(id: number, updates: Partial<WearableDataType>): Promise<WearableDataType>;
 
   // Pharmacy connection operations
   createPharmacyConnection(connection: InsertPharmacyConnection): Promise<PharmacyConnection>;
@@ -936,6 +972,160 @@ export class DatabaseStorage implements IStorage {
       .where(eq(ehrMappings.id, id))
       .returning();
     return mapping;
+  }
+
+  // Wearable Integration operations
+  async createWearableConnection(connection: InsertWearableConnection): Promise<WearableConnection> {
+    const [wearableConnection] = await db
+      .insert(wearableConnections)
+      .values(connection)
+      .returning();
+    return wearableConnection;
+  }
+
+  async getWearableConnections(userId: string): Promise<WearableConnection[]> {
+    return await db
+      .select()
+      .from(wearableConnections)
+      .where(eq(wearableConnections.userId, userId))
+      .orderBy(desc(wearableConnections.createdAt));
+  }
+
+  async getWearableConnection(id: number): Promise<WearableConnection | undefined> {
+    const [connection] = await db
+      .select()
+      .from(wearableConnections)
+      .where(eq(wearableConnections.id, id));
+    return connection;
+  }
+
+  async updateWearableConnection(id: number, updates: Partial<WearableConnection>): Promise<WearableConnection> {
+    const [connection] = await db
+      .update(wearableConnections)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(wearableConnections.id, id))
+      .returning();
+    return connection;
+  }
+
+  async deleteWearableConnection(id: number, userId: string): Promise<void> {
+    await db
+      .delete(wearableConnections)
+      .where(and(
+        eq(wearableConnections.id, id),
+        eq(wearableConnections.userId, userId)
+      ));
+  }
+
+  // Wearable Sync Log operations
+  async createWearableSyncLog(log: InsertWearableSyncLog): Promise<WearableSyncLog> {
+    const [syncLog] = await db
+      .insert(wearableSyncLogs)
+      .values(log)
+      .returning();
+    return syncLog;
+  }
+
+  async getWearableSyncLogs(connectionId: number, limit: number = 50): Promise<WearableSyncLog[]> {
+    return await db
+      .select()
+      .from(wearableSyncLogs)
+      .where(eq(wearableSyncLogs.connectionId, connectionId))
+      .orderBy(desc(wearableSyncLogs.createdAt))
+      .limit(limit);
+  }
+
+  async updateWearableSyncLog(logId: number, updates: Partial<WearableSyncLog>): Promise<WearableSyncLog> {
+    const [log] = await db
+      .update(wearableSyncLogs)
+      .set(updates)
+      .where(eq(wearableSyncLogs.id, logId))
+      .returning();
+    return log;
+  }
+
+  // Wearable Data operations
+  async createWearableData(data: InsertWearableData): Promise<WearableData> {
+    const [wearableData] = await db
+      .insert(wearableData)
+      .values(data)
+      .returning();
+    return wearableData;
+  }
+
+  async getWearableData(connectionId: number, dataType?: string, limit: number = 1000): Promise<WearableData[]> {
+    const query = db
+      .select()
+      .from(wearableData)
+      .where(eq(wearableData.connectionId, connectionId));
+
+    if (dataType) {
+      query.where(eq(wearableData.dataType, dataType));
+    }
+
+    return await query
+      .orderBy(desc(wearableData.recordedAt))
+      .limit(limit);
+  }
+
+  async getWearableDataByTimestamp(
+    connectionId: number,
+    dataType: string,
+    timestamp: Date
+  ): Promise<WearableData | undefined> {
+    const [data] = await db
+      .select()
+      .from(wearableData)
+      .where(and(
+        eq(wearableData.connectionId, connectionId),
+        eq(wearableData.dataType, dataType),
+        eq(wearableData.recordedAt, timestamp)
+      ));
+    return data;
+  }
+
+  async updateWearableData(id: number, updates: Partial<WearableData>): Promise<WearableData> {
+    const [data] = await db
+      .update(wearableData)
+      .set(updates)
+      .where(eq(wearableData.id, id))
+      .returning();
+    return data;
+  }
+
+  async deleteWearableData(id: number): Promise<void> {
+    await db
+      .delete(wearableData)
+      .where(eq(wearableData.id, id));
+  }
+
+  // Wearable Data Type operations
+  async createWearableDataType(dataType: InsertWearableDataType): Promise<WearableDataType> {
+    const [wearableDataType] = await db
+      .insert(wearableDataTypes)
+      .values(dataType)
+      .returning();
+    return wearableDataType;
+  }
+
+  async getWearableDataTypes(deviceType: string): Promise<WearableDataType[]> {
+    return await db
+      .select()
+      .from(wearableDataTypes)
+      .where(and(
+        eq(wearableDataTypes.deviceType, deviceType),
+        eq(wearableDataTypes.isAvailable, true)
+      ))
+      .orderBy(wearableDataTypes.category, wearableDataTypes.displayName);
+  }
+
+  async updateWearableDataType(id: number, updates: Partial<WearableDataType>): Promise<WearableDataType> {
+    const [dataType] = await db
+      .update(wearableDataTypes)
+      .set(updates)
+      .where(eq(wearableDataTypes.id, id))
+      .returning();
+    return dataType;
   }
 }
 

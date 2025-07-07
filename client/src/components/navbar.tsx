@@ -108,6 +108,17 @@ export default function Navbar() {
                 EHR Integration
               </a>
             </Link>
+            <Link href="/wearables">
+              <a 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+                  isActive("/wearables") 
+                    ? "text-medical-blue border-medical-blue" 
+                    : "text-gray-500 hover:text-gray-700 border-transparent"
+                }`}
+              >
+                Wearables
+              </a>
+            </Link>
             <Link href="/provider">
               <a 
                 className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
