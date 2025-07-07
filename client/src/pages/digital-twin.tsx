@@ -9,6 +9,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Link } from "wouter";
 import { 
   User, 
   Heart, 
@@ -21,7 +22,9 @@ import {
   Zap,
   BarChart3,
   Calendar,
-  Target
+  Target,
+  ArrowLeft,
+  Home
 } from "lucide-react";
 
 interface HealthMetric {
@@ -133,6 +136,25 @@ export default function DigitalTwin() {
   return (
     <div className="min-h-screen w-full bg-gray-50 p-6">
       <div className="max-w-7xl mx-auto">
+        {/* Navigation */}
+        <div className="mb-6">
+          <div className="flex items-center gap-4">
+            <Link href="/">
+              <Button variant="ghost" className="flex items-center gap-2">
+                <ArrowLeft className="w-4 h-4" />
+                Back to Dashboard
+              </Button>
+            </Link>
+            <div className="flex items-center gap-2 text-sm text-gray-500">
+              <Link href="/" className="hover:text-gray-700">
+                <Home className="w-4 h-4" />
+              </Link>
+              <span>/</span>
+              <span className="text-gray-900">Digital Twin</span>
+            </div>
+          </div>
+        </div>
+
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center justify-between">
