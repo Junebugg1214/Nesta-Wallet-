@@ -266,6 +266,21 @@ export const insertMedicationFillSchema = createInsertSchema(medicationFills).om
 
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+
+// Medical Research tables
+export const researchQueries = pgTable("research_queries", {
+  id: varchar("id").primaryKey().notNull(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  question: text("question").notNull(),
+  category: varchar("category").notNull(),
+  status: varchar("status").notNull().default("pending"), // pending, completed, failed
+  results: jsonb("results"), // Store ResearchResults as JSON
+  createdAt: timestamp("created_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
+export type ResearchQuery = typeof researchQueries.$inferSelect;
+export type InsertResearchQuery = typeof researchQueries.$inferInsert;
 export type MedicalRecord = typeof medicalRecords.$inferSelect;
 export type InsertMedicalRecord = z.infer<typeof insertMedicalRecordSchema>;
 export type RecordShare = typeof recordShares.$inferSelect;

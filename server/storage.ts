@@ -22,6 +22,7 @@ import {
   wearableSyncLogs,
   wearableData,
   wearableDataTypes,
+  researchQueries,
   type User,
   type UpsertUser,
   type MedicalRecord,
@@ -68,6 +69,8 @@ import {
   type InsertWearableData,
   type WearableDataType,
   type InsertWearableDataType,
+  type ResearchQuery,
+  type InsertResearchQuery,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, gte, or } from "drizzle-orm";
@@ -1126,6 +1129,48 @@ export class DatabaseStorage implements IStorage {
       .where(eq(wearableDataTypes.id, id))
       .returning();
     return dataType;
+  }
+
+  // Medical Research operations
+  async saveResearchQuery(query: any): Promise<ResearchQuery> {
+    const [savedQuery] = await db
+      .insert(researchQueries)
+      .values({
+        id: query.id,
+        userId: query.userId,
+        question: query.question,
+        category: query.category,
+        status: query.status,
+        results: query.results || null,
+        createdAt: query.createdAt,
+        completedAt: query.completedAt || null,
+      })
+      .onConflictDoUpdate({
+        target: researchQueries.id,
+        set: {
+          status: query.status,
+          results: query.results || null,
+          completedAt: query.completedAt || null,
+        },
+      })
+      .returning();
+    return savedQuery;
+  }
+
+  async getResearchQueries(userId: string): Promise<ResearchQuery[]> {
+    return await db
+      .select()
+      .from(researchQueries)
+      .where(eq(researchQueries.userId, userId))
+      .orderBy(desc(researchQueries.createdAt));
+  }
+
+  async getResearchQuery(queryId: string): Promise<ResearchQuery | null> {
+    const [query] = await db
+      .select()
+      .from(researchQueries)
+      .where(eq(researchQueries.id, queryId));
+    return query || null;
   }
 }
 

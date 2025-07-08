@@ -16,7 +16,8 @@ import {
   TrendingUp,
   Clock,
   Eye,
-  Activity
+  Activity,
+  Brain
 } from "lucide-react";
 import UploadModal from "@/components/upload-modal";
 import AIAssistant from "@/components/ai-assistant";

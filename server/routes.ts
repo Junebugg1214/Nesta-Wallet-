@@ -7,6 +7,7 @@ import { analyzeHealthRecord, chatWithAI, analyzeForProvider, generateScreeningR
 import { generateDigitalTwinFromMedicalRecords, updateDigitalTwinWithNewRecord, generateHealthPredictions } from "./digital-twin-ai";
 import { ehrService } from "./ehr-integration";
 import { wearableService } from "./wearable-integration";
+import { medicalResearchAI } from "./medical-research-ai";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -1687,6 +1688,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting wearable connection:", error);
       res.status(500).json({ message: "Failed to delete connection" });
+    }
+  });
+
+  // Medical Research routes
+  app.post('/api/medical-research/query', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { question, category } = req.body;
+
+      if (!question || !category) {
+        return res.status(400).json({ message: "Question and category are required" });
+      }
+
+      // Start research query (async processing)
+      const queryId = await medicalResearchAI.conductResearch(userId, question, category);
+      
+      res.json({ queryId, status: "started" });
+    } catch (error) {
+      console.error("Error starting medical research:", error);
+      res.status(500).json({ message: "Failed to start research query" });
+    }
+  });
+
+  app.get('/api/medical-research/history', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const history = await medicalResearchAI.getResearchHistory(userId);
+      res.json(history);
+    } catch (error) {
+      console.error("Error getting research history:", error);
+      res.status(500).json({ message: "Failed to get research history" });
+    }
+  });
+
+  app.get('/api/medical-research/query/:queryId', isAuthenticated, async (req: any, res) => {
+    try {
+      const queryId = req.params.queryId;
+      const query = await medicalResearchAI.getResearchQuery(queryId);
+      
+      if (!query) {
+        return res.status(404).json({ message: "Research query not found" });
+      }
+      
+      res.json(query);
+    } catch (error) {
+      console.error("Error getting research query:", error);
+      res.status(500).json({ message: "Failed to get research query" });
     }
   });
 
