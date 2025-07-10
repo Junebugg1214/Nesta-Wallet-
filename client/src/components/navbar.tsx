@@ -43,70 +43,70 @@ export default function Navbar() {
           {/* Navigation */}
           <nav className="hidden md:flex space-x-8">
             <Link href="/">
-              <a 
-                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+              <span 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                   isActive("/") 
                     ? "text-medical-blue border-medical-blue" 
                     : "text-gray-500 hover:text-gray-700 border-transparent"
                 }`}
               >
                 Dashboard
-              </a>
+              </span>
             </Link>
             <Link href="/records">
-              <a 
-                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+              <span 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                   isActive("/records") 
                     ? "text-medical-blue border-medical-blue" 
                     : "text-gray-500 hover:text-gray-700 border-transparent"
                 }`}
               >
                 Records
-              </a>
+              </span>
             </Link>
             <Link href="/medications">
-              <a 
-                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+              <span 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                   isActive("/medications") 
                     ? "text-medical-blue border-medical-blue" 
                     : "text-gray-500 hover:text-gray-700 border-transparent"
                 }`}
               >
                 Medications
-              </a>
+              </span>
             </Link>
             <Link href="/discharge">
-              <a 
-                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+              <span 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                   isActive("/discharge") 
                     ? "text-medical-blue border-medical-blue" 
                     : "text-gray-500 hover:text-gray-700 border-transparent"
                 }`}
               >
                 Discharge
-              </a>
+              </span>
             </Link>
             <Link href="/digital-twin">
-              <a 
-                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+              <span 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                   isActive("/digital-twin") 
                     ? "text-medical-blue border-medical-blue" 
                     : "text-gray-500 hover:text-gray-700 border-transparent"
                 }`}
               >
                 Digital Twin
-              </a>
+              </span>
             </Link>
             <Link href="/medical-research">
-              <a 
-                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+              <span 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                   isActive("/medical-research") 
                     ? "text-medical-blue border-medical-blue" 
                     : "text-gray-500 hover:text-gray-700 border-transparent"
                 }`}
               >
                 Research
-              </a>
+              </span>
             </Link>
             <Link href="/ehr-integration">
               <a 
