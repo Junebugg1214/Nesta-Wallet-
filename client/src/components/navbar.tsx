@@ -109,37 +109,37 @@ export default function Navbar() {
               </span>
             </Link>
             <Link href="/ehr-integration">
-              <a 
-                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+              <span 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                   isActive("/ehr-integration") 
                     ? "text-medical-blue border-medical-blue" 
                     : "text-gray-500 hover:text-gray-700 border-transparent"
                 }`}
               >
                 EHR Integration
-              </a>
+              </span>
             </Link>
             <Link href="/wearables">
-              <a 
-                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+              <span 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                   isActive("/wearables") 
                     ? "text-medical-blue border-medical-blue" 
                     : "text-gray-500 hover:text-gray-700 border-transparent"
                 }`}
               >
                 Wearables
-              </a>
+              </span>
             </Link>
             <Link href="/provider">
-              <a 
-                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors ${
+              <span 
+                className={`px-1 pb-4 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                   isActive("/provider") 
                     ? "text-medical-blue border-medical-blue" 
                     : "text-gray-500 hover:text-gray-700 border-transparent"
                 }`}
               >
                 Provider Portal
-              </a>
+              </span>
             </Link>
           </nav>
 
